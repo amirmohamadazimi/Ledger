@@ -17,7 +17,9 @@ import {
   auth,
   clearTasksAccessToken,
   db,
+  formatSignInError,
   handleFirestoreError,
+  initNativeAuthListener,
   OperationType,
   signInWithGoogle,
   signOutUser,
@@ -128,10 +130,17 @@ export function useLedgerStore(notify: (msg: string) => void) {
   const [state, setState] = useState<LedgerState>(() => loadLocalState());
   const userDocEnsuredRef = useRef<string | null>(null);
 
-  // Boot Firestore connectivity check
+  // Boot Firestore connectivity check and native Android auth return listener
   useEffect(() => {
     testConnection();
-  }, []);
+    initNativeAuthListener(({ accessToken }) => {
+      notify(
+        accessToken
+          ? 'Signed in. Cloud sync and Google Tasks are connected.'
+          : 'Signed in. Syncing ledger across your devices.',
+      );
+    });
+  }, [notify]);
 
   // Subscribe to in-memory Google Tasks OAuth token
   useEffect(() => {
@@ -978,8 +987,9 @@ export function useLedgerStore(notify: (msg: string) => void) {
           ? 'Signed in. Cloud sync and Google Tasks are connected.'
           : 'Signed in. Syncing ledger across your devices.',
       );
-    } catch {
-      notify('Sign-in was cancelled or blocked by popup settings.');
+    } catch (err) {
+      console.error('Google sign-in error:', err);
+      notify(formatSignInError(err));
     }
   }, [notify]);
 

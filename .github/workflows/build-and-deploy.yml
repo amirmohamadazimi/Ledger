@@ -75,7 +75,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm install --legacy-peer-deps
-      - run: npm install --legacy-peer-deps @capacitor/core@^7 @capacitor/android@^7 && npm install -D --legacy-peer-deps @capacitor/cli@^7
+      - run: npm install --legacy-peer-deps @capacitor/core@^7 @capacitor/android@^7 @capacitor/app@^7 @capacitor/browser@^7 && npm install -D --legacy-peer-deps @capacitor/cli@^7
       - name: Build web bundle & sync Android project
         env:
           VITE_API_BASE: ${{ vars.VITE_API_BASE || env.DEFAULT_API_BASE }}

@@ -22,6 +22,10 @@ interface DesktopBridge {
   }) => void;
   onMiniAction: (cb: (action: 'toggle-pause' | 'complete' | 'relax') => void) => () => void;
   onMiniClosed: (cb: () => void) => () => void;
+  startExternalAuth?: (
+    bridgeBaseUrl: string,
+    state: string,
+  ) => Promise<{ idToken: string; accessToken: string | null; state: string }>;
 }
 
 declare global {

@@ -13,8 +13,8 @@
     "lint": "tsc --noEmit",
     "desktop:run": "npm run build && electron .",
     "build:exe": "npm run build && electron-builder --win --config electron-builder.json",
-    "build:apk:init": "npm run build && npx cap add android && npx cap sync android",
-    "build:apk": "npm run build && npx cap sync android"
+    "build:apk:init": "npm run build && npx cap add android && npx cap sync android && node scripts/configure-android.mjs",
+    "build:apk": "npm run build && npx cap sync android && node scripts/configure-android.mjs"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
