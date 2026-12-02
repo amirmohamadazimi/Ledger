@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="108" fill="#16202A"/>
+  <rect x="76" y="76" width="360" height="360" rx="56" fill="#1F2C38" stroke="#314152" stroke-width="10"/>
+  <!-- Six track ledger bars representing the Program Ledger tracks -->
+  <rect x="128" y="144" width="188" height="28" rx="8" fill="#2A78D6"/>
+  <rect x="128" y="190" width="136" height="28" rx="8" fill="#EB6834"/>
+  <rect x="128" y="236" width="232" height="28" rx="8" fill="#1BAF7A"/>
+  <rect x="128" y="282" width="164" height="28" rx="8" fill="#EDA100"/>
+  <rect x="128" y="328" width="204" height="28" rx="8" fill="#E87BA4"/>
+  <!-- Planned target marker line -->
+  <rect x="336" y="130" width="10" height="242" rx="5" fill="#E6EBEF"/>
+</svg>

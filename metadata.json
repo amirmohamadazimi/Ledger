@@ -1,0 +1,6 @@
+{
+  "name": "Program Ledger",
+  "description": "Cross-platform study, focus, and 52-week roadmap ledger with real-time Android and Windows sync, Focusmeter import, and dynamic scheduling.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

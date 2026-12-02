@@ -1,0 +1,1245 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Program Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Vazirmatn:wght@400;500&display=swap">
+<style>
+/* Layout: one instrument column. Sticky tabs on top, readouts first, then charts, then lists.
+   Colour: six fixed track hues (validated colour-blind safe), everything else is neutral. */
+:root{
+  --bg:#EDF0F2; --panel:#FFFFFF; --soft:#F4F6F8; --ink:#16202A; --muted:#5B6773; --line:#D5DBE0; --faint:#A9B3BC;
+  --accent:#2B55C9; --accent-soft:#DDE5FA; --good:#1F7A4D; --warn:#B25E09; --bad:#B3261E;
+  --t-quant:#2a78d6; --t-uni:#eb6834; --t-scf:#1baf7a; --t-res:#eda100; --t-ai:#e87ba4; --t-career:#008300; --t-other:#9aa5af; --t-class:#c5cdd5;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --fa:"Vazirmatn",Tahoma,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F1419; --panel:#182028; --soft:#141B22; --ink:#E6EBEF; --muted:#94A1AD; --line:#2A3540; --faint:#4A5763;
+  --accent:#7C9BFF; --accent-soft:#1E2A4A; --good:#5CC48C; --warn:#E9A04E; --bad:#F2837B;
+  --t-quant:#3987e5; --t-uni:#d95926; --t-scf:#199e70; --t-res:#c98500; --t-ai:#d55181; --t-career:#008300; --t-other:#5d6a76; --t-class:#33404c;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1419; --panel:#182028; --soft:#141B22; --ink:#E6EBEF; --muted:#94A1AD; --line:#2A3540; --faint:#4A5763;
+  --accent:#7C9BFF; --accent-soft:#1E2A4A; --good:#5CC48C; --warn:#E9A04E; --bad:#F2837B;
+  --t-quant:#3987e5; --t-uni:#d95926; --t-scf:#199e70; --t-res:#c98500; --t-ai:#d55181; --t-career:#008300; --t-other:#5d6a76; --t-class:#33404c;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);margin:0}
+.fa{font-family:var(--fa);unicode-bidi:isolate;direction:rtl}
+.wrap{max-width:880px;margin:0 auto;padding-inline:16px;padding-block:0 56px}
+a{color:var(--accent);text-underline-offset:2px}
+button,input,select,textarea{font:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:700 1.5rem/1.1 var(--display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1 span{color:var(--accent)}
+.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sync{font:400 .72rem var(--mono);color:var(--muted)}
+.ghost{font:500 .78rem var(--body);color:var(--accent);background:var(--accent-soft);border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+.tabs{display:flex;gap:2px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto;font:600 .86rem var(--body);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:7px 10px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+@media (max-width:420px){.tabs button{padding-inline:5px}}
+.nav{display:flex;align-items:center;gap:8px;margin-block:14px 12px}
+.nav b{font:600 1rem/1.25 var(--display);text-align:center;flex:1;min-width:0}
+.nav b small{display:block;font:400 .78rem var(--body);color:var(--muted)}
+.nav button{font:500 1.05rem var(--mono);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;min-width:40px;height:34px;cursor:pointer;padding:0 8px}
+.nav button.now{font:500 .78rem var(--body)}
+.readouts{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+@media (min-width:640px){.readouts{grid-template-columns:repeat(4,1fr)}}
+.ro{background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ro small{font:500 .7rem var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.ro strong{font:600 1.45rem/1.2 var(--body)}
+.ro strong i{font:400 .9rem var(--body);font-style:normal;color:var(--muted)}
+.ro em{font:400 .78rem var(--body);font-style:normal;color:var(--muted)}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:14px;min-width:0}
+section.card h2{font:600 .98rem var(--display);margin:0 0 2px;text-wrap:balance}
+section.card p.sub{margin:0 0 10px;color:var(--muted);font-size:.8rem;max-width:70ch}
+section.card h3{font:600 .82rem var(--body);margin:14px 0 6px;color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+svg.chart{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--mono);font-size:10px;fill:var(--muted)}
+svg .hit{fill:transparent;cursor:default}
+svg .hit:hover,svg .hit:focus{fill:color-mix(in srgb,var(--ink) 6%,transparent);outline:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.78rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend i.tick{width:12px;height:2px;border-radius:0;background:var(--ink);vertical-align:3px}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:0}
+.pva{display:grid;grid-template-columns:minmax(74px,96px) 1fr minmax(96px,auto);gap:10px;align-items:center;font-size:.85rem;padding-block:5px}
+.pva .track{position:relative;height:12px;background:var(--soft);border-radius:3px}
+.pva .track .a{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.pva .track .pl{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.pva .n{font:400 .78rem var(--mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pva input{width:64px;padding:3px 6px;font:400 .8rem var(--mono);text-align:right}
+.chip{font:500 .68rem var(--mono);padding:2px 6px;border-radius:4px;white-space:nowrap;background:var(--soft);color:var(--muted)}
+.chip.ok{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.chip.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.chip.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.chip.ai{background:var(--accent-soft);color:var(--accent)}
+.empty{text-align:center;color:var(--muted);padding:22px 12px;font-size:.9rem}
+.empty b{display:block;color:var(--ink);font:600 1rem var(--display);margin-bottom:4px}
+input,select,textarea{font-size:.9rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0;max-width:100%}
+textarea{min-height:76px;resize:vertical;width:100%}
+.btn{font:600 .85rem var(--body);background:var(--accent);color:var(--panel);border:0;border-radius:6px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+.btn.sec{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+form.log{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:640px){form.log{grid-template-columns:130px 1fr 92px}}
+form.log .wide{grid-column:1/-1}
+.quick,.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.quick button{font:500 .78rem var(--mono);background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:4px 8px;cursor:pointer}
+.timer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
+.timer strong{font:600 1.3rem var(--mono);font-variant-numeric:tabular-nums}
+.timer span{flex:1;min-width:120px;font-size:.85rem}
+ul.items{list-style:none;margin:0;padding:0}
+ul.items li{display:grid;grid-template-columns:22px 1fr auto;gap:8px 10px;align-items:start;padding-block:8px;border-top:1px solid var(--line);min-width:0}
+ul.items li:first-child{border-top:0}
+ul.items li.plain{grid-template-columns:1fr auto}
+ul.items input[type=checkbox]{width:17px;height:17px;margin:3px 0 0;accent-color:var(--accent)}
+ul.items .t{min-width:0;overflow-wrap:anywhere}
+ul.items .t b{font-weight:500}
+ul.items li.done .t b{text-decoration:line-through;color:var(--muted)}
+ul.items .meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:2px;font-size:.76rem;color:var(--muted);align-items:center}
+ul.items .n{font:400 .78rem var(--mono);color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.x{background:none;border:0;color:var(--faint);cursor:pointer;font-size:.95rem;padding:2px 6px}
+.x.sure{color:var(--bad);font-size:.75rem}
+.grp{font:600 .72rem var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grp span.h{font:400 .72rem var(--mono);text-transform:none;letter-spacing:0}
+.scroll{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:.82rem;min-width:520px}
+table.t th,table.t td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+table.t th{font:500 .68rem var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+table.t td.n,table.t th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+table.t tr.cur td{background:var(--accent-soft)}
+table.t tr:last-child td{border-bottom:0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:420px}
+.cal div{aspect-ratio:1;max-width:100%;border-radius:4px;display:flex;align-items:flex-end;justify-content:flex-end;padding:3px 4px;font:400 .65rem var(--mono);color:var(--muted);background:var(--soft)}
+.cal .h{background:none;aspect-ratio:auto;justify-content:center;font-weight:500}
+.ladder{display:grid;gap:12px}
+@media (min-width:720px){.ladder{grid-template-columns:repeat(3,1fr)}}
+.rung{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.rung h3{margin:0 0 2px;font:600 .9rem var(--display)}
+.rung p{margin:0 0 8px;font-size:.78rem;color:var(--muted)}
+.rung ol{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.rung li{font-size:.83rem;display:grid;gap:1px}
+.rung li span{font:400 .74rem var(--mono);color:var(--muted)}
+.rung li .chip{justify-self:start;margin-top:2px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.filters button{font:500 .8rem var(--body);background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+label.f{display:flex;flex-direction:column;gap:4px;font:600 .8rem var(--body);margin-top:12px}
+label.f span{color:var(--muted);font-weight:400}
+.recs{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.9rem}
+.note{font-size:.82rem;color:var(--muted);max-width:72ch}
+.note b{color:var(--ink);font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;font-size:.85rem;max-width:calc(100% - 32px);z-index:9}
+.tip{position:fixed;z-index:8;pointer-events:none;background:var(--ink);color:var(--bg);font-size:.76rem;line-height:1.35;padding:6px 9px;border-radius:6px;max-width:240px;white-space:pre-line}
+.foot{margin-top:18px;font-size:.78rem;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media (prefers-reduced-motion:no-preference){.pva .track .a{transition:width .25s}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Program <span>Ledger</span></h1>
+      <span class="sync" id="syncInfo">connecting</span>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" type="button" data-view="today">Today</button>
+      <button role="tab" type="button" data-view="week">Week</button>
+      <button role="tab" type="button" data-view="month">Month</button>
+      <button role="tab" type="button" data-view="plan">Plan</button>
+      <button role="tab" type="button" data-view="tasks">Tasks</button>
+      <button role="tab" type="button" data-view="review">Review</button>
+    </div>
+  </header>
+  <div class="nav" id="nav">
+    <button id="prev" type="button" aria-label="Previous">&lsaquo;</button>
+    <b id="navLabel">Loading</b>
+    <button id="now" class="now" type="button">Now</button>
+    <button id="next" type="button" aria-label="Next">&rsaquo;</button>
+  </div>
+  <main id="main"><div class="empty"><b>Loading your ledger</b>The plan and your logged time show here in a moment.</div></main>
+  <div class="foot">
+    <button class="ghost" id="impBtn" type="button">Import a Focusmeter export</button>
+    <button class="ghost" id="expBtn" type="button">Save the log as CSV</button>
+    <input type="file" id="file" accept=".csv,.json,text/csv,application/json" hidden>
+    <span>Lessons for each quant task are in the <a href="https://claude.ai/artifact/1AfRuQivUuM7CfPEiAUgqK" target="_blank" rel="noopener">roadmap page</a>. Tick tasks here, not there.</span>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+// Focusmeter export parser (same code as the Focus Ledger page, so old exports still load).
+function fmParseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(f); rows.push(row); row = []; f = '';
+    } else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+function fmSections(rows) {
+  const out = {};
+  for (let i = 0; i < rows.length; i++) {
+    const m = /^Name:\s*(.+)$/.exec((rows[i][0] || '').trim());
+    if (!m) continue;
+    const head = rows[i + 1] || [], list = [];
+    for (let j = i + 2; j < rows.length; j++) {
+      const r = rows[j];
+      if (!r || !r[0] || /^Name:/.test(r[0]) || /^Settings\./.test(r[0])) break;
+      const o = {}; head.forEach((h, k) => { if (h) o[h] = r[k] == null ? '' : r[k]; });
+      list.push(o);
+    }
+    out[m[1].trim()] = list;
+  }
+  return out;
+}
+
+function fmTs(str) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)$/.exec(String(str || '').trim());
+  if (!m) return null;
+  const epoch = Math.round(Date.parse(str) / 1000);
+  if (!isFinite(epoch) || epoch < 946684800) return null; // before 2000 = unfinished session
+  let tz = 0;
+  if (m[7] !== 'Z') { const s = m[7].replace(':', ''); tz = (s[0] === '-' ? -1 : 1) * (parseInt(s.slice(1, 3)) * 60 + parseInt(s.slice(3, 5))); }
+  return { epoch, tz };
+}
+
+// Returns {sessions:[{key, month, ...}], tagColors:{}, skipped}
+function fmBuild(sec) {
+  const S = sec.sessions || [], T = sec.timeblocks || [], tags = sec.tags || [];
+  const tagColors = {};
+  tags.forEach(t => { try { const x = JSON.parse(t.extra || '{}'); if (t.tagValue && x.color) tagColors[t.tagValue] = x.color; } catch (e) {} });
+  const blocksBy = {};
+  T.forEach(b => { const t = fmTs(b.startTime), d = parseInt(b.duration); if (t && d > 0) (blocksBy[b.sessionId] = blocksBy[b.sessionId] || []).push([t.epoch, d]); });
+  const out = []; let skipped = 0;
+  S.forEach(s => {
+    const st = fmTs(s.startTime), en = fmTs(s.endTime);
+    if (!st || !en) { skipped++; return; }
+    const paused = parseInt(s.totalPausedTime) || 0;
+    let blocks = (blocksBy[s.id] || []).sort((a, b) => a[0] - b[0]);
+    if (!blocks.length) { const d = en.epoch - st.epoch - paused; if (d > 0) blocks = [[st.epoch, d]]; }
+    const focus = blocks.reduce((a, b) => a + b[1], 0);
+    const local = new Date((st.epoch + st.tz * 60) * 1000).toISOString();
+    out.push({
+      key: local.slice(0, 19).replace(/[-:]/g, ''),
+      month: local.slice(0, 7),
+      s: st.epoch, e: en.epoch, tz: st.tz,
+      type: /rest/i.test(s.type) ? 'rest' : 'work',
+      tag: (s.tags || '').split(/[,;|]/)[0].trim(),
+      done: s.completed === 'Y', stop: s.stopped === 'Y',
+      target: parseInt(s.duration) || 0, paused, focus, blocks,
+      note: s.notes || ''
+    });
+  });
+  return { sessions: out, tagColors, skipped };
+}
+
+function fmParseAny(text) {
+  const t = text.replace(/^﻿/, '').trim();
+  if (t[0] === '{' || t[0] === '[') {
+    const j = JSON.parse(t);
+    const pick = (k) => Array.isArray(j) ? (k === 'sessions' ? j : []) : (j[k] || j[k.replace('-', '_')] || []);
+    const sec = { sessions: pick('sessions'), timeblocks: pick('timeblocks'), tags: pick('tags') };
+    sec.sessions = sec.sessions.map(s => Object.assign({}, s, {
+      completed: s.completed === true || s.completed === 'Y' || s.completed === 1 ? 'Y' : '',
+      stopped: s.stopped === true || s.stopped === 'Y' || s.stopped === 1 ? 'Y' : '',
+      tags: Array.isArray(s.tags) ? s.tags.map(x => x.tagValue || x.name || x).join(',') : (s.tags || '')
+    }));
+    return fmBuild(sec);
+  }
+  return fmBuild(fmSections(fmParseCSV(t)));
+}
+</script>
+<script>
+'use strict';
+/* ============================== THE PROGRAM (static plan data) ==============================
+   Weeks start on Saturday. Week 1 starts on START. Budgets are focus hours outside class,
+   written for a 16-hour week and scaled by the "hours a week" setting. */
+const START = '2026-10-03';
+const BASE_WEEKLY = 16;
+const ROADMAP = 'https://claude.ai/artifact/1AfRuQivUuM7CfPEiAUgqK';
+const SCFDOC = 'https://claude.ai/code/artifact/dc8f2dff-623b-434a-9638-874d3822eb00';
+const AICOURSE = 'https://bardia.ai/ai-course/?v=3';
+
+const TRACKS = [
+  {id:'quant',  name:'Quant',      long:'Quant roadmap (first priority)'},
+  {id:'uni',    name:'University', long:'University courses'},
+  {id:'scf',    name:'SCF',        long:'SCF project with Arash'},
+  {id:'res',    name:'Research',   long:'Research proposal for Dr. Mehrabian'},
+  {id:'ai',     name:'AI',         long:'AI engineering course'},
+  {id:'career', name:'Career',     long:'Internship and career steps'},
+  {id:'other',  name:'Other',      long:'Not assigned to a track'}
+];
+const TR = {}; TRACKS.forEach(t => TR[t.id] = t);
+const PLAN_TRACKS = ['quant','uni','scf','res','ai','career'];
+
+/* kind: teach = classes are running, exam, break = no classes */
+const PERIODS = [
+  {a:1,  b:8,  kind:'teach', name:'Autumn term, first half', short:'Autumn 1',  bud:{quant:6,  uni:4,  scf:2.5, res:2.5, ai:0, career:1}},
+  {a:9,  b:14, kind:'teach', name:'Autumn term, second half', short:'Autumn 2', bud:{quant:7,  uni:5,  scf:2,   res:1,   ai:0, career:1}},
+  {a:15, b:15, kind:'exam',  name:'Study week before exams', short:'Study',  bud:{quant:3,  uni:13, scf:0,   res:0,   ai:0, career:0}},
+  {a:16, b:18, kind:'exam',  name:'Autumn exams', short:'Exams',             bud:{quant:3,  uni:13, scf:0,   res:0,   ai:0, career:0}},
+  {a:19, b:19, kind:'break', name:'Break between terms', short:'Break',      bud:{quant:13, uni:0,  scf:4,   res:2,   ai:4, career:1}, est:true},
+  {a:20, b:24, kind:'teach', name:'Spring term starts', short:'Spring 1',       bud:{quant:6,  uni:4,  scf:2,   res:1.5, ai:2, career:0.5}, est:true},
+  {a:25, b:26, kind:'break', name:'Nowruz holidays', short:'Nowruz',          bud:{quant:10, uni:1,  scf:2,   res:3,   ai:4, career:0}},
+  {a:27, b:36, kind:'teach', name:'Spring term', short:'Spring 2',              bud:{quant:6.5,uni:4,  scf:1,   res:2,   ai:2, career:0.5}, est:true},
+  {a:37, b:39, kind:'exam',  name:'Spring exams', short:'Exams',             bud:{quant:3,  uni:13, scf:0,   res:0,   ai:0, career:0}, est:true},
+  {a:40, b:52, kind:'break', name:'Summer', short:'Summer',                   bud:{quant:11, uni:0,  scf:2,   res:2,   ai:9, career:0}, est:true}
+];
+
+/* How a week's hours fall on the days (0 = Sunday ... 6 = Saturday). */
+const DAY_W = {
+  teach:{ quant:{0:.5, 4:5/12, 5:1/12}, uni:{6:.375, 1:.25, 3:.375}, scf:{2:.6, 4:.4}, res:{1:.6, 5:.4}, career:{5:1}, ai:{1:.5, 5:.5} },
+  flat:{6:.154, 0:.154, 1:.154, 2:.154, 3:.154, 4:.154, 5:.076}
+};
+
+/* Weekly classes, autumn term (weeks 1 to 14). */
+const TERM1 = [1, 14];
+const CLASSES = [
+  {d:6, s:'08:00', e:'09:30', n:'Principles of Simulation', fa:'اصول شبیه‌سازی', at:'Kharazmi, room 201'},
+  {d:6, s:'10:00', e:'11:30', n:'Industrial Plant Design', fa:'طراحی ایجاد صنایع', at:'Kharazmi, room 112'},
+  {d:6, s:'13:30', e:'15:00', n:'Corporate Finance', fa:'مالی شرکتی', at:'Kharazmi, room 134'},
+  {d:0, s:'07:30', e:'09:00', n:'Production Planning', fa:'برنامه‌ریزی تولید', at:'other university'},
+  {d:1, s:'08:00', e:'09:30', n:'Warehouse and Inventory Management', fa:'مبانی مدیریت انبار و موجودی', at:'Kharazmi, room 201'},
+  {d:1, s:'10:00', e:'12:00', n:'Islamic Revolution of Iran', fa:'انقلاب اسلامی ایران', at:'Kharazmi, room 215'},
+  {d:2, s:'07:30', e:'09:00', n:'Production Planning', fa:'برنامه‌ریزی تولید', at:'other university'},
+  {d:2, s:'10:00', e:'11:30', n:'Warehouse and Inventory Management', fa:'مبانی مدیریت انبار و موجودی', at:'Kharazmi, room 201'},
+  {d:2, s:'13:30', e:'15:00', n:'Industrial Plant Design', fa:'طراحی ایجاد صنایع', at:'Kharazmi, room 112'},
+  {d:3, s:'08:00', e:'09:30', n:'Microeconomics', fa:'اقتصاد خرد', at:'other university. End time is my guess'},
+  {d:3, s:'10:00', e:'11:30', n:'Corporate Finance', fa:'مالی شرکتی', at:'Kharazmi, room 134'},
+  {d:3, s:'13:30', e:'15:00', n:'Principles of Simulation', fa:'اصول شبیه‌سازی', at:'Kharazmi, room 201'}
+];
+const EVENTS = [
+  {day:'2027-01-09', t:'Study week starts. No classes (my guess from the exam dates)', k:'info'},
+  {day:'2027-01-17', t:'Exam: Islamic Revolution of Iran, 08:00 to 10:00', k:'exam'},
+  {day:'2027-01-19', t:'Exam: Principles of Simulation, 10:00 to 12:00', k:'exam'},
+  {day:'2027-01-23', t:'Exam: Industrial Plant Design, 10:00 to 12:00', k:'exam'},
+  {day:'2027-01-30', t:'Exam: Corporate Finance, 10:00 to 12:00', k:'exam'},
+  {day:'2027-02-01', t:'Exam: Warehouse and Inventory Management, 10:00 to 12:00', k:'exam'},
+  {day:'2027-02-13', t:'Spring term starts (estimate)', k:'info'},
+  {day:'2027-03-21', t:'Nowruz', k:'info'},
+  {day:'2027-04-02', t:'Six months: review the whole plan with Claude', k:'mile'}
+];
+
+/* ------------------------------ tasks ------------------------------ */
+const QUANT = [{"id":"z-terminal","t":"Files, folders and the terminal, from zero","h":2,"ph":"00","opt":0},{"id":"p0t1","t":"Git: save your work step by step","h":2,"ph":"00","opt":0},{"id":"p0t0","t":"GitHub account and six project repositories","h":1,"ph":"00","opt":0},{"id":"p0t2","t":"A clean Python setup for each project","h":2,"ph":"00","opt":0},{"id":"p0t3","t":"Install the databases: PostgreSQL, DBeaver, DuckDB","h":1,"ph":"00","opt":0},{"id":"p0t4","t":"Get real market data onto your computer","h":2,"ph":"00","opt":0},{"id":"g-stock","t":"What a stock, an exchange and a trade are","h":3,"ph":"G0","opt":0},{"id":"g-bar","t":"Read one row of market data","h":3,"ph":"G0","opt":0},{"id":"g-return","t":"What a return is, by hand","h":3,"ph":"G0","opt":0},{"id":"g-adjust","t":"Why prices get adjusted","h":3,"ph":"G0","opt":0},{"id":"g-risk","t":"Risk and volatility in plain numbers","h":4,"ph":"G0","opt":0},{"id":"g-bench","t":"Compared to what? Index, risk-free rate, inflation, Sharpe ratio","h":4,"ph":"G0","opt":0},{"id":"g-portfolio","t":"What a portfolio is","h":3,"ph":"G0","opt":0},{"id":"g-tse","t":"How the Tehran market is different","h":4,"ph":"G0","opt":0},{"id":"g-shape","t":"Three shapes of market data","h":2,"ph":"G0","opt":0},{"id":"g-backtest","t":"Signal, strategy, backtest: three words the plan keeps using","h":4,"ph":"G0","opt":0},{"id":"g-job","t":"What a quant analyst does all day","h":3,"ph":"G0","opt":0},{"id":"p1-py0","t":"Python and NumPy from zero","h":10,"ph":"01","opt":0},{"id":"p1t0","t":"pandas basics (McKinney chapter 5)","h":8,"ph":"01","opt":0},{"id":"p1t1","t":"Loading and cleaning data (McKinney chapters 6 and 7)","h":9,"ph":"01","opt":0},{"id":"p1t2","t":"Joining and reshaping tables (McKinney chapter 8)","h":8,"ph":"01","opt":0},{"id":"p1t3","t":"Charts and group-by (McKinney chapters 9 and 10)","h":8,"ph":"01","opt":0},{"id":"p1t4","t":"Time series in pandas (McKinney chapter 11). Do it twice","h":12,"ph":"01","opt":0},{"id":"p1t5","t":"Finish numpy-100 and the pandas exercises","h":8,"ph":"01","opt":0},{"id":"p1t6","t":"Vectorisation: no loops over rows","h":4,"ph":"01","opt":0},{"id":"p1t7","t":"SQL from zero","h":6,"ph":"01","opt":0},{"id":"p1t8","t":"Window functions: the SQL that quants are asked","h":10,"ph":"01","opt":0},{"id":"p1-realsql","t":"Redo the window queries on real bars","h":3,"ph":"01","opt":0},{"id":"p1t9","t":"Thirty medium SQL problems, timed","h":8,"ph":"01","opt":0},{"id":"p1t10","t":"From notebooks to proper code","h":6,"ph":"01","opt":0},{"id":"p1t11","t":"Optional course: HKUST Python and Statistics for Financial Analysis","h":6,"ph":"01","opt":1},{"id":"p1proj","t":"Project: Market Data Warehouse","h":14,"ph":"01","opt":0},{"id":"m-school","t":"School maths, refreshed","h":8,"ph":"02","opt":0},{"id":"m-stats","t":"Average, spread, and moving together","h":4,"ph":"02","opt":0},{"id":"p2t0","t":"Vectors, combinations and independence","h":5,"ph":"02","opt":0},{"id":"p2t1","t":"Matrices as machines that move vectors","h":5,"ph":"02","opt":0},{"id":"p2t2","t":"Solving Ax = b: when there is one answer, none, or many","h":6,"ph":"02","opt":0},{"id":"p2t3","t":"Projections and the best-fit line","h":6,"ph":"02","opt":0},{"id":"p2t4","t":"Eigenvalues and eigenvectors","h":6,"ph":"02","opt":0},{"id":"p2t5","t":"Portfolio variance as a formula, and when a covariance table is usable","h":5,"ph":"02","opt":0},{"id":"p2t6","t":"SVD and PCA, coded from scratch","h":7,"ph":"02","opt":0},{"id":"p2t7","t":"Calculus in one variable: slopes and approximations","h":5,"ph":"02","opt":0},{"id":"p2t8","t":"Calculus in many variables: gradient and Hessian","h":6,"ph":"02","opt":0},{"id":"p2t9","t":"Finding the best point under a rule: Lagrange multipliers","h":5,"ph":"02","opt":0},{"id":"p2t10","t":"Equations about slopes, only the part you will need","h":4,"ph":"02","opt":0},{"id":"p2t11","t":"Convexity: which problems are safe to solve","h":4,"ph":"02","opt":0},{"id":"p2t12","t":"Walking downhill: gradient descent and Newton's method","h":5,"ph":"02","opt":0},{"id":"p2t13","t":"A portfolio optimiser you can reuse","h":6,"ph":"02","opt":0},{"id":"s-describe","t":"Describing data: histogram, median, percentiles, the bell curve","h":5,"ph":"03","opt":0},{"id":"s-prob","t":"Probability from zero: coins, dice and simulation","h":8,"ph":"03","opt":0},{"id":"p3t0","t":"All of Statistics chapters 1 to 3, with simulations","h":12,"ph":"03","opt":0},{"id":"p3t1","t":"Harvard Stat 110, alongside Wasserman","h":10,"ph":"03","opt":0},{"id":"p3t2","t":"All of Statistics chapters 4 and 5: why averages settle down","h":8,"ph":"03","opt":0},{"id":"p3t3","t":"All of Statistics chapters 6 to 8: estimates and how sure you are","h":12,"ph":"03","opt":0},{"id":"p3t4","t":"All of Statistics chapters 9 and 10: testing, and testing many things","h":10,"ph":"03","opt":0},{"id":"p3t5","t":"Regression with real data","h":10,"ph":"03","opt":0},{"id":"p3t6","t":"Time series: does the past predict the future?","h":12,"ph":"03","opt":0},{"id":"p3t7","t":"Volatility models: ARCH and GARCH","h":8,"ph":"03","opt":0},{"id":"p3t8","t":"Optional course: Michigan Statistics with Python, or MIT 18.650","h":8,"ph":"03","opt":1},{"id":"p3proj","t":"Project: Stylized Facts of the Tehran Stock Exchange","h":12,"ph":"03","opt":0},{"id":"p4t0","t":"How financial markets work: Shiller's course","h":10,"ph":"04","opt":0},{"id":"p4t1","t":"The things people trade, and how each one pays","h":8,"ph":"04","opt":0},{"id":"p4t2","t":"Tehran market rules, in depth","h":7,"ph":"04","opt":0},{"id":"p4t3","t":"How trading really happens: the order book and costs","h":6,"ph":"04","opt":0},{"id":"p4t4","t":"Return arithmetic, exactly right","h":5,"ph":"04","opt":0},{"id":"p4t5","t":"Code every performance measure from scratch","h":8,"ph":"04","opt":0},{"id":"p4t6","t":"EDHEC course 1: Introduction to Portfolio Construction","h":12,"ph":"04","opt":0},{"id":"p4t7","t":"EDHEC course 2: Advanced Portfolio Construction","h":12,"ph":"04","opt":0},{"id":"p4t8","t":"The list of ways a backtest lies","h":6,"ph":"04","opt":0},{"id":"p4t9","t":"Value at Risk and expected shortfall, three ways","h":8,"ph":"04","opt":0},{"id":"p4proj","t":"Project: Portfolio Construction and Backtest Engine","h":16,"ph":"04","opt":0},{"id":"f-option","t":"Options from zero, with one real Tehran contract","h":4,"ph":"05","opt":0},{"id":"f-walk","t":"Randomness over time: coin-flip walks","h":4,"ph":"05","opt":0},{"id":"p5t0","t":"From random walk to the standard price model","h":16,"ph":"05","opt":0},{"id":"p5t1","t":"Pricing with a tree: the binomial model","h":10,"ph":"05","opt":0},{"id":"p5t2","t":"The Black-Scholes formula and what it assumes","h":12,"ph":"05","opt":0},{"id":"p5t3","t":"The Greeks: how an option's price reacts","h":10,"ph":"05","opt":0},{"id":"p5t4","t":"Implied volatility and the smile","h":8,"ph":"05","opt":0},{"id":"p5t5","t":"Pricing by simulation: Monte Carlo done properly","h":10,"ph":"05","opt":0},{"id":"p5t6","t":"Columbia course: Financial Engineering and Risk Management, part 1","h":12,"ph":"05","opt":0},{"id":"p5t7","t":"Bonds and interest rates","h":6,"ph":"05","opt":0},{"id":"p5proj","t":"Project: Options Pricing and Volatility Lab","h":16,"ph":"05","opt":0},{"id":"r-factor","t":"What a factor is, and how to read a research paper","h":4,"ph":"06","opt":0},{"id":"p6t0","t":"Read three real papers","h":10,"ph":"06","opt":0},{"id":"p6t1","t":"Build the research pipeline","h":10,"ph":"06","opt":0},{"id":"p6t2","t":"Measuring whether a signal works","h":10,"ph":"06","opt":0},{"id":"p6t3","t":"Overfitting: when a great backtest is only luck","h":8,"ph":"06","opt":0},{"id":"ml0","t":"Machine learning from zero","h":6,"ph":"06","opt":0},{"id":"p6t6","t":"Optional course if machine learning is new","h":10,"ph":"06","opt":1},{"id":"p6t4","t":"Machine learning on market data, done right","h":12,"ph":"06","opt":0},{"id":"p6t5","t":"A practical machine learning toolkit","h":10,"ph":"06","opt":0},{"id":"p6proj","t":"Project: Cross-Sectional Factor Research on the TSE","h":18,"ph":"06","opt":0},{"id":"p7t0","t":"Polish all five repositories","h":10,"ph":"07","opt":0},{"id":"p7t1","t":"Two research notes as PDFs","h":10,"ph":"07","opt":0},{"id":"p7t2","t":"A one-page CV built around the projects","h":4,"ph":"07","opt":0},{"id":"p7t3","t":"LinkedIn, and the message to Sajad","h":2,"ph":"07","opt":0},{"id":"p7t4","t":"Interview practice: probability puzzles","h":10,"ph":"07","opt":0},{"id":"p7t5","t":"Interview practice: SQL against the clock","h":5,"ph":"07","opt":0},{"id":"p7t6","t":"Interview practice: Python and pandas","h":8,"ph":"07","opt":0},{"id":"p7t7","t":"Explain each project in five minutes","h":4,"ph":"07","opt":0},{"id":"p7t8","t":"Three recorded practice interviews","h":3,"ph":"07","opt":0}];
+const PHASE_NAME = {'00':'Set the bench','G0':'Ground zero','01':'Python and SQL','02':'Maths','03':'Statistics','04':'Markets and backtests','05':'Financial maths','06':'Signal research','07':'Get hired'};
+
+const TASKS = {}, QUEUE = {quant:[], scf:[], res:[], ai:[], career:[]};
+function addTask(track, id, t, h, o){
+  TASKS[id] = Object.assign({id:id, t:t, h:h, track:track}, o || {});
+  if (QUEUE[track]) QUEUE[track].push(id);
+}
+QUANT.forEach(q => addTask('quant', q.id, q.t, q.h, {grp:'Phase ' + q.ph + ': ' + PHASE_NAME[q.ph], ph:q.ph, opt:!!q.opt, link:ROADMAP + '#t-' + q.id}));
+
+[['scf1','Step 1. Pick the user and the decision',2],
+ ['scf2','Step 2. Learn the words of supply chain finance',8],
+ ['scf3','Step 3. Write the data dictionary',3],
+ ['scf4','Step 4. One page for Arash, then meet him',2],
+ ['scf5','Step 5. Five questions, each as a number',4],
+ ['scf6','Step 6. Extend the data, only as needed',20],
+ ['scf7','Step 7. First report, shown to one reader',10]
+].forEach((x, i) => addTask('scf', x[0], x[1], x[2], {grp: i < 4 ? 'Before the meeting (no code)' : 'After Arash answers on buyer data', link:SCFDOC}));
+
+[['res-read','Read "How to Read a Paper" (Keshav) and set up Zotero',1.5,'Get ready'],
+ ['res-p24','Read Dr. Mehrabian\'s 2024 paper (Mean-CVaR with a cardinality limit), first pass',2,'Get ready'],
+ ['res-p22','Read his 2022 paper (risk-to-return in efficient portfolios), first pass',2,'Get ready'],
+ ['res-mv','Markowitz mean-variance: the idea and one small example',3,'Get ready'],
+ ['res-cvar','CVaR and the cardinality limit: the idea (Rockafellar and Uryasev)',3,'Get ready'],
+ ['res-idea','Write the idea and the gap in one paragraph',2,'The proposal'],
+ ['res-prop','Draft the two-page proposal with Claude',4,'The proposal'],
+ ['res-email','Email Dr. Mehrabian and ask for a 15-minute meeting',1,'The proposal'],
+ ['res-meet','Prepare for the meeting, and meet',2,'After the email'],
+ ['res-dea','DEA: the CCR and BCC models',5,'After the email'],
+ ['res-toy','Try it small: a Mean-CVaR portfolio of 10 Tehran stocks in cvxpy',4,'After the email'],
+ ['res-revise','Fix the proposal and the timeline after the meeting',3,'After the email'],
+ ['res-work','The paper itself, if he agrees: data, model, test, writing',60,'The paper']
+].forEach(x => addTask('res', x[0], x[1], x[2], {grp:x[3]}));
+
+const AI_WEEKS = ['Roadmap, core ideas, and the AI engineer\'s role','Maths by intuition: vectors, matrices, probability, statistics','Machine learning basics: data, loss, gradient descent','Neural networks and backpropagation','How large language models work: tokens, embeddings, the transformer','Lab 1: build a small GPT from scratch','Lab 2 and Project 0: train a small model on Persian text','The life of an LLM: pre-training to reasoning models','Engineering basics: terminal, JSON, APIs, Git, Docker','Engineering basics 2: Python scripts, debugging, tests','Reading a research paper: first paper critique','Term 1 review and midterm 1',
+ 'Prompt engineering: the principles','Advanced prompting and reasoning models','APIs 1: messages, parameters, cost, streaming','APIs 2: structured output, tools, caching, batch','Software engineering for LLM systems: tests, CI, versions','Product design and user experience for AI','No-code tools and mini-project 1','Embeddings, semantic search, vector databases','RAG: chunking, hybrid retrieval, reranking','Statistics for evaluation','Advanced RAG and mini-project 2','Term 2 review and midterm 2',
+ 'Agents: basics and workflow patterns','Tool design and MCP','Advanced agents: memory, planning, many agents','Coding agents','Agent safety and the agent project','Evals: data, metrics, LLM as judge','Observability, security and safety','Images, audio and speech','Law, ethics and AI governance','Fine-tuning: when and how','Open-weight models','Term 3 review, exam 3, capstone proposal',
+ 'LoRA lab and Project 4','Local AI 1: hardware and quantisation','Inside inference: batching, KV cache','Local AI 2: Ollama, llama.cpp, local RAG','Local AI 3: serving with vLLM and Docker','Data engineering and privacy','System design at scale','Production architecture and LLMOps','Capstone build 1','Capstone build 2','Capstone build 3: evaluation and red team','Term 4 review and final exam','Capstone report','Capstone defence','Portfolio and interview practice','Year review and the next 90 days'];
+const AI_SHORT = {2:4, 9:3, 10:3};      /* weeks you mostly know already: skim */
+AI_WEEKS.forEach((t, i) => {
+  const n = i + 1, term = n <= 12 ? 1 : n <= 24 ? 2 : n <= 36 ? 3 : 4;
+  addTask('ai', 'ai' + n, 'Week ' + n + '. ' + t, AI_SHORT[n] || 11, {grp:'Term ' + term, link:AICOURSE + '#week-' + n,
+    note: AI_SHORT[n] ? 'You already know most of this. Skim it.' : ''});
+});
+
+[['c6','Read what the finance professor\'s firm does, and write five lines on it',1,1,'The finance professor'],
+ ['c3','CV, one page, first version',2,2,'Public work'],
+ ['c7','Talk to the finance professor once: one real question about markets',0.5,4,'The finance professor'],
+ ['c2','One-page market note on a Tehran stock, to show him',4,5,'The finance professor'],
+ ['c4','Ask the finance professor about the internship, with the note and the CV',1,9,'The finance professor'],
+ ['c8','CV, second version: add the SCF report and the proposal',1,19,'Public work'],
+ ['c5','Short message to Sajad: what I built, and what to focus on next',0.5,19,'Public work']
+].forEach(x => addTask('career', x[0], x[1], x[2], {minW:x[3], grp:x[4]}));
+
+const UNI = [
+  ['uni-cf','Corporate Finance','مالی شرکتی'], ['uni-sim','Principles of Simulation','اصول شبیه‌سازی'],
+  ['uni-plant','Industrial Plant Design','طراحی ایجاد صنایع'], ['uni-inv','Warehouse and Inventory Management','مبانی مدیریت انبار و موجودی'],
+  ['uni-pp','Production Planning','برنامه‌ریزی تولید'], ['uni-micro','Microeconomics','اقتصاد خرد'],
+  ['uni-rev','Islamic Revolution of Iran','انقلاب اسلامی ایران'], ['uni-spring','Later terms (courses not chosen yet)','']
+];
+UNI.forEach(u => { TASKS[u[0]] = {id:u[0], t:u[1], fa:u[2], track:'uni', h:0, grp:'Courses'}; });
+/* Study hours per course for a week, before scaling to that week's university budget. */
+function uniShape(w){
+  if (w >= 1 && w <= 8)   return {'uni-cf':1.5, 'uni-sim':.75, 'uni-pp':.5, 'uni-inv':.5, 'uni-micro':.5, 'uni-plant':.25};
+  if (w >= 9 && w <= 14)  return {'uni-cf':1.5, 'uni-sim':1, 'uni-pp':.75, 'uni-inv':.75, 'uni-micro':.5, 'uni-plant':.5};
+  if (w === 15) return {'uni-rev':4, 'uni-sim':6, 'uni-plant':3};
+  if (w === 16) return {'uni-rev':1, 'uni-sim':4, 'uni-plant':5, 'uni-cf':3};
+  if (w === 17) return {'uni-cf':8, 'uni-inv':3, 'uni-pp':2};
+  if (w === 18) return {'uni-inv':5, 'uni-pp':3, 'uni-micro':5};
+  return {'uni-spring':1};
+}
+
+/* What I already knew was finished before this page existed (from your vault notes). */
+const BASE_DONE = ['z-terminal','p0t1','p0t2','p0t3','p0t4','p1t6','p1t7','p1proj'];
+const BASE_PRIOR = {'p1t8':9, 'p1t9':1, 'p1t0':3};
+
+const MILES = [
+  {h:1, t:'The project repos are on GitHub', ids:['p0t0']},
+  {h:1, t:'Ground zero finished: you know the market words', ph:'G0'},
+  {h:1, t:'SCF: one page for Arash, and the meeting', ids:['scf4']},
+  {h:1, t:'Proposal emailed to Dr. Mehrabian', ids:['res-email']},
+  {h:1, t:'Asked the finance professor about the internship', ids:['c4']},
+  {h:1, t:'Autumn exams passed', fixed:18},
+  {h:2, t:'Quant Phase 01 finished: pandas, SQL, clean code', ph:'01'},
+  {h:2, t:'SCF: first report read by one real reader', ids:['scf7']},
+  {h:2, t:'Research: toy model run and proposal fixed after the meeting', ids:['res-revise']},
+  {h:2, t:'Six-month review and a new plan', fixed:26},
+  {h:3, t:'AI course Term 1 finished: a small language model built', ids:['ai12']},
+  {h:3, t:'Quant CV gate: Project 3 shipped. Write to Sajad', ids:['p4proj']}
+];
+const HORIZON = {1:['This term', 'To the end of the autumn exams'], 2:['Six months', 'To 2 April 2027'], 3:['One year', 'To October 2027']};
+
+const OVERLAPS = [
+  ['Corporate Finance class', 'The finance professor sees your level. It also covers the money basics of quant Phase 04.'],
+  ['Ground zero (quant)', 'This is the market knowledge the finance professor looks for. It is also steps 1 and 2 of the research reading path.'],
+  ['Principles of Simulation class', 'Random numbers and simulation come back in quant Phases 03 and 05.'],
+  ['SCF project', 'A real project on market data with a real reader. It is your third public project.'],
+  ['Research proposal', 'Portfolio optimisation is quant Phase 02 and Phase 04 work. A paper also helps the master\'s applications.'],
+  ['AI course weeks 2 and 3', 'The same maths and machine-learning basics as quant Phase 02 and the task "Machine learning from zero".'],
+  ['Production Planning and Inventory classes', 'Linear programming is the method behind the research topic.']
+];
+
+/* ============================== APP ============================== */
+const $ = s => document.querySelector(s);
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const JM = ['Farvardin','Ordibehesht','Khordad','Tir','Mordad','Shahrivar','Mehr','Aban','Azar','Dey','Bahman','Esfand'];
+const KIND = {teach:'classes running', exam:'exams', 'break':'no classes'};
+
+const S = {
+  view:'today', day:null, week:null, month:null, filter:'quant',
+  months:{}, progress:baseProgress(), settings:{weekly:BASE_WEEKLY, tagMap:{}}, budgets:{}, reviews:{}, custom:[], timer:null,
+  db:null, dl:null, canWrite:true, ready:false,
+  form:{track:'quant', task:'', min:'', note:''}, editBud:false, openGrp:{}, pending:false
+};
+try { const v = localStorage.getItem('pl-view'); if (v) S.view = v; } catch (e) {}
+/* What was finished before this page existed. Used until the stored ticks arrive. */
+function baseProgress(){ return {done:Object.fromEntries(BASE_DONE.map(id => [id, 1])), prior:Object.assign({}, BASE_PRIOR)}; }
+
+/* ---------- dates: day strings YYYY-MM-DD, weeks start on Saturday ---------- */
+const pad = n => String(n).padStart(2, '0');
+const toDay = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => toDay(new Date());
+const addDays = (day, n) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dowOf = day => new Date(day + 'T00:00:00Z').getUTCDay();
+const diffDays = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+const weekStartOf = day => addDays(day, -((dowOf(day) - 6 + 7) % 7));
+const weekNo = day => Math.floor(diffDays(START, weekStartOf(day)) / 7) + 1;
+const weekStart = w => addDays(START, 7 * (w - 1));
+const curWeek = () => weekNo(today());
+const fmtDay = day => +day.slice(8) + ' ' + MON[+day.slice(5, 7) - 1];
+const fmtRange = (a, b) => a.slice(5, 7) === b.slice(5, 7) ? +a.slice(8) + ' to ' + fmtDay(b) : fmtDay(a) + ' to ' + fmtDay(b);
+function jalali(day){
+  const gy = +day.slice(0, 4), gm = +day.slice(5, 7), gd = +day.slice(8), g = [0,31,59,90,120,151,181,212,243,273,304,334];
+  const gy2 = gm > 2 ? gy + 1 : gy;
+  let days = 355666 + 365 * gy + ~~((gy2 + 3) / 4) - ~~((gy2 + 99) / 100) + ~~((gy2 + 399) / 400) + gd + g[gm - 1];
+  let jy = -1595 + 33 * ~~(days / 12053); days %= 12053;
+  jy += 4 * ~~(days / 1461); days %= 1461;
+  if (days > 365){ jy += ~~((days - 1) / 365); days = (days - 1) % 365; }
+  const jm = days < 186 ? 1 + ~~(days / 31) : 7 + ~~((days - 186) / 30), jd = days < 186 ? 1 + days % 31 : 1 + (days - 186) % 30;
+  return [jy, jm, jd];
+}
+const fmtJ = day => { const j = jalali(day); return j[2] + ' ' + JM[j[1] - 1]; };
+const fmtJY = day => { const j = jalali(day); return j[2] + ' ' + JM[j[1] - 1] + ' ' + j[0]; };
+
+/* ---------- small helpers ---------- */
+const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sumObj = o => { let s = 0; for (const k in (o || {})) s += o[k]; return s; };
+const r05 = x => Math.round(x * 2) / 2;
+const r25 = x => Math.round(x * 4) / 4;
+const fh = h => h >= 0.995 ? (Math.round(h * 10) / 10) + 'h' : h > 0 ? Math.max(1, Math.round(h * 60)) + 'm' : '0';
+const hrs = s => s / 3600;
+const col = t => 'var(--t-' + (TR[t] ? t : 'other') + ')';
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3600); }
+const hm2h = s => +s.slice(0, 2) + (+s.slice(3)) / 60;
+
+/* ---------- sessions index (seconds) ---------- */
+let IDX = {byDay:{}, byTask:{}, byTaskWeek:{}, list:{}, tags:{}, dayHour:{}, n:0}, SCHED = null, BASE = null;
+const TAG_GUESS = {quant:'quant', uni:'uni', university:'uni', scf:'scf', research:'res', ai:'ai', career:'career'};
+const tagTrack = tag => (S.settings.tagMap || {})[tag] || TAG_GUESS[String(tag || '').trim().toLowerCase()] || 'other';
+const effTrack = s => (s.track && TR[s.track]) ? s.track : tagTrack(s.tag);
+function reindex(){
+  const byDay = {}, byTask = {}, byTaskWeek = {}, list = {}, tags = {}, dayHour = {}; let n = 0;
+  for (const m in S.months){
+    const ss = (S.months[m] && S.months[m].sessions) || {};
+    for (const k in ss){
+      const s = ss[k]; if (!s || s.type === 'rest') continue;
+      n++;
+      const tr = effTrack(s), tz = s.tz || 0;
+      if (s.tag) tags[s.tag] = (tags[s.tag] || 0) + (s.focus || 0);
+      const day0 = new Date((s.s + tz * 60) * 1000).toISOString().slice(0, 10);
+      (list[day0] = list[day0] || []).push({key:k, month:m, tr:tr, s:s});
+      if (s.task){
+        byTask[s.task] = (byTask[s.task] || 0) + (s.focus || 0);
+        const w = weekNo(day0); (byTaskWeek[w] = byTaskWeek[w] || {})[s.task] = ((byTaskWeek[w] || {})[s.task] || 0) + (s.focus || 0);
+      }
+      const blocks = (s.blocks && s.blocks.length) ? s.blocks : [[s.s, s.focus || 0]];
+      blocks.forEach(b => {
+        let t = b[0], left = b[1];
+        while (left > 0){
+          const L = new Date((t + tz * 60) * 1000), day = L.toISOString().slice(0, 10), h = L.getUTCHours();
+          const chunk = Math.min(left, 3600 - (L.getUTCMinutes() * 60 + L.getUTCSeconds()));
+          const d = byDay[day] = byDay[day] || {}; d[tr] = (d[tr] || 0) + chunk;
+          const dh = dayHour[day] = dayHour[day] || new Array(24).fill(0); dh[h] += chunk;
+          t += chunk; left -= chunk;
+        }
+      });
+    }
+  }
+  IDX = {byDay, byTask, byTaskWeek, list, tags, dayHour, n};
+  SCHED = null;
+}
+function range(a, bEx){
+  const r = {tot:0, byTrack:{}, days:{}, active:0, byHour:new Array(24).fill(0)};
+  for (let d = a; d < bEx; d = addDays(d, 1)){
+    const o = IDX.byDay[d]; if (!o) continue;
+    const t = sumObj(o); r.days[d] = t; r.tot += t; if (t >= 600) r.active++;
+    for (const k in o) r.byTrack[k] = (r.byTrack[k] || 0) + o[k];
+    (IDX.dayHour[d] || []).forEach((v, h) => r.byHour[h] += v);
+  }
+  return r;
+}
+
+/* ---------- the plan: budgets, day targets, classes ---------- */
+function periodOf(w){ if (w < 1) return null; for (const p of PERIODS) if (w >= p.a && w <= p.b) return p; return PERIODS[PERIODS.length - 1]; }   /* past week 52: no classes, summer hours */
+function budget(w, plain){
+  const p = periodOf(w), o = plain ? null : S.budgets[weekStart(w)], k = plain ? 1 : (S.settings.weekly || BASE_WEEKLY) / BASE_WEEKLY, out = {};
+  PLAN_TRACKS.forEach(t => { out[t] = (o && o[t] != null) ? +o[t] : (p ? r05(p.bud[t] * k) : 0); });
+  return out;
+}
+function dayTarget(day){
+  const w = weekNo(day), p = periodOf(w), out = {}; if (!p) return out;
+  const b = budget(w), d = dowOf(day);
+  PLAN_TRACKS.forEach(t => {
+    const wt = p.kind === 'teach' ? ((DAY_W.teach[t] || {})[d] || 0) : DAY_W.flat[d];
+    if (b[t] * wt > 0.01) out[t] = b[t] * wt;
+  });
+  return out;
+}
+function classesOn(day){ const w = weekNo(day); return (w >= TERM1[0] && w <= TERM1[1]) ? CLASSES.filter(c => c.d === dowOf(day)) : []; }
+const classHours = day => classesOn(day).reduce((a, c) => a + hm2h(c.e) - hm2h(c.s), 0);
+function uniPlan(w){
+  const sh = uniShape(w), tot = sumObj(sh), b = budget(w).uni;
+  if (!b || !tot) return [];
+  return Object.keys(sh).map(id => ({id:id, h:r25(sh[id] * b / tot)})).filter(x => x.h > 0);
+}
+
+/* ---------- the scheduler: fills each week's hours with the next tasks in order ---------- */
+const doneMap = () => (S.progress && S.progress.done) || {};
+const priorMap = () => (S.progress && S.progress.prior) || {};
+const queueOf = tr => S.custom.filter(c => c.track === tr).map(c => c.id).concat(QUEUE[tr] || []);
+function taskOf(id){ return TASKS[id] || S.custom.find(c => c.id === id) || null; }
+function loggedH(id){ return (priorMap()[id] || 0) + hrs(IDX.byTask[id] || 0); }
+function makeSchedule(fromW, done, prior, logs, live){
+  const plan = {}, fin = {}, first = {};
+  Object.keys(QUEUE).forEach(tr => {
+    const ids = (live ? queueOf(tr) : QUEUE[tr]).filter(id => { const t = live ? taskOf(id) : TASKS[id]; return t && !done[id] && !t.opt; });
+    const rem0 = id => { const t = live ? taskOf(id) : TASKS[id]; const r = t.h - (prior[id] || 0) - hrs(logs[id] || 0); return r > 0.05 ? r : 0.5; };
+    let i = 0, rem = ids.length ? rem0(ids[0]) : 0;
+    for (let w = fromW; w <= 160 && i < ids.length; w++){
+      let cap = budget(w, !live)[tr] || 0;
+      if (live && w === fromW){ const ws = weekStart(w); cap = Math.max(0, cap - hrs(range(ws, addDays(ws, 7)).byTrack[tr] || 0)); }
+      while (cap > 0.01 && i < ids.length){
+        const t = live ? taskOf(ids[i]) : TASKS[ids[i]];
+        if ((t.minW || 0) > w) break;
+        const take = Math.min(rem, cap);
+        ((plan[w] = plan[w] || {})[tr] = plan[w][tr] || []).push({id:t.id, h:take});
+        if (first[t.id] == null) first[t.id] = w;
+        rem -= take; cap -= take;
+        if (rem <= 0.01){ fin[t.id] = w; i++; if (i < ids.length) rem = rem0(ids[i]); }
+      }
+    }
+  });
+  return {plan, fin, first};
+}
+function sched(){
+  if (!SCHED) SCHED = makeSchedule(Math.max(1, curWeek()), doneMap(), priorMap(), IDX.byTask, true);
+  return SCHED;
+}
+function baseline(){
+  if (!BASE){ const d = {}; BASE_DONE.forEach(id => d[id] = 1); BASE = makeSchedule(1, d, BASE_PRIOR, {}, false); }
+  return BASE;
+}
+function milestoneWeek(m, sc, done){
+  if (m.fixed) return {w:m.fixed};
+  const ids = m.ids || Object.keys(TASKS).filter(id => TASKS[id].ph === m.ph && !TASKS[id].opt);
+  const open = ids.filter(id => !done[id]);
+  if (!open.length) return {done:true};
+  let w = 0; for (const id of open){ if (sc.fin[id] == null) return {late:true}; w = Math.max(w, sc.fin[id]); }
+  return {w:w};
+}
+const weekLabel = w => { const d = addDays(weekStart(w), 6); return 'week ' + w + ', by ' + fmtDay(d) + (d.slice(0, 4) !== today().slice(0, 4) ? ' ' + d.slice(0, 4) : '') + (w > 52 ? ' (past this plan)' : ''); };
+
+/* ---------- charts ---------- */
+function tipAttr(text, label){ return ' data-tip="' + esc(text) + '" tabindex="0" role="img" aria-label="' + esc(label || text.replace(/\n/g, ', ')) + '"'; }
+function dayTip(d, withTarget){
+  const o = IDX.byDay[d] || {}, lines = [DOW[dowOf(d)] + ' ' + fmtDay(d) + ' · ' + fmtJ(d)];
+  TRACKS.forEach(t => { if (o[t.id] > 0) lines.push(t.name + ' ' + fh(hrs(o[t.id]))); });
+  const tot = hrs(sumObj(o)), tg = sumObj(dayTarget(d));
+  lines.push('Total ' + fh(tot) + (withTarget && tg ? ' · planned ' + fh(tg) : ''));
+  return lines.join('\n');
+}
+function stackBars(days, o){
+  o = o || {};
+  const W = 680, H = o.h || 200, L = 34, B = 22, T = 14, slot = (W - L - 6) / days.length, bw = Math.min(24, slot * 0.62);
+  const tot = days.map(d => hrs(sumObj(IDX.byDay[d]))), tg = days.map(d => o.target ? sumObj(dayTarget(d)) : 0);
+  const max = Math.max(1, ...tot, ...tg), step = max > 8 ? 4 : max > 4 ? 2 : 1, top = Math.ceil(max / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top), td = today();
+  let g = '';
+  for (let h = 0; h <= top; h += step) g += '<line x1="' + L + '" x2="' + W + '" y1="' + y(h) + '" y2="' + y(h) + '" stroke="var(--line)" stroke-width="1"/><text x="' + (L - 6) + '" y="' + (y(h) + 3) + '" text-anchor="end">' + h + 'h</text>';
+  days.forEach((d, i) => {
+    const x = L + i * slot + (slot - bw) / 2, tr = IDX.byDay[d] || {}, order = TRACKS.map(t => t.id).filter(t => tr[t] > 0);
+    let acc = 0;
+    order.forEach((t, j) => {
+      const v = hrs(tr[t]), y0 = y(acc), hgt = Math.max(0.5, y0 - y(acc + v) - (j < order.length - 1 ? 2 : 0)), yt = y0 - hgt;
+      if (j === order.length - 1){
+        const r = Math.min(4, bw / 2, hgt);
+        g += '<path d="M' + x + ',' + y0 + 'V' + (yt + r) + 'Q' + x + ',' + yt + ' ' + (x + r) + ',' + yt + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + yt + ' ' + (x + bw) + ',' + (yt + r) + 'V' + y0 + 'Z" fill="' + col(t) + '"/>';
+      } else g += '<rect x="' + x + '" y="' + yt + '" width="' + bw + '" height="' + hgt + '" fill="' + col(t) + '"/>';
+      acc += v;
+    });
+    const oh = o.month ? 2 : 4;
+    if (tg[i] > 0) g += '<line x1="' + (x - oh) + '" x2="' + (x + bw + oh) + '" y1="' + y(tg[i]) + '" y2="' + y(tg[i]) + '" stroke="var(--ink)" stroke-width="2"/>';
+    if (acc && !o.month) g += '<text x="' + (x + bw / 2) + '" y="' + (Math.min(y(acc), tg[i] ? y(tg[i]) : 1e9) - 5) + '" text-anchor="middle" style="fill:var(--ink)">' + fh(acc) + '</text>';
+    const lab = o.month ? ((i % 3 === 0) ? +d.slice(8) : '') : DOW[dowOf(d)];
+    g += '<text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle"' + (d === td ? ' style="fill:var(--accent);font-weight:600"' : '') + '>' + lab + '</text>';
+    g += '<rect class="hit" x="' + (L + i * slot) + '" y="' + T + '" width="' + slot + '" height="' + (H - T - B) + '"' + tipAttr(dayTip(d, o.target)) + '/>';
+  });
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
+}
+function legendHTML(tracks, withTick){
+  return '<div class="legend">' + tracks.map(t => '<span><i style="background:' + col(t) + '"></i>' + esc(TR[t].name) + '</span>').join('') +
+    (withTick ? '<span><i class="tick"></i>planned</span>' : '') + '</div>';
+}
+function dayLine(day){
+  const W = 680, H = 100, L = 6, R = 6, x = h => L + (W - L - R) * h / 24;
+  let g = '';
+  for (let h = 0; h <= 24; h += 3) g += '<line x1="' + x(h) + '" x2="' + x(h) + '" y1="10" y2="' + (H - 18) + '" stroke="var(--line)"/><text x="' + x(h) + '" y="' + (H - 5) + '" text-anchor="' + (h === 0 ? 'start' : h === 24 ? 'end' : 'middle') + '">' + pad(h % 24) + ':00</text>';
+  g += '<text x="' + L + '" y="20">classes</text><text x="' + L + '" y="56">focus</text>';
+  classesOn(day).forEach(c => {
+    const a = hm2h(c.s), b = hm2h(c.e);
+    g += '<rect x="' + x(a) + '" y="24" width="' + Math.max(2, x(b) - x(a) - 2) + '" height="14" rx="2" fill="var(--t-class)"' + tipAttr(c.n + '\n' + c.s + ' to ' + c.e + '\n' + c.at) + '/>';
+  });
+  (IDX.list[day] || []).forEach(e => {
+    const s = e.s, tz = s.tz || 0;
+    ((s.blocks && s.blocks.length) ? s.blocks : [[s.s, s.focus || 0]]).forEach(b => {
+      const Lc = new Date((b[0] + tz * 60) * 1000), a = Lc.getUTCHours() + Lc.getUTCMinutes() / 60, dur = Math.min(b[1] / 3600, 24 - a);
+      const t = taskOf(s.task);
+      g += '<rect x="' + x(a) + '" y="60" width="' + Math.max(2, x(a + dur) - x(a) - 1) + '" height="18" rx="2" fill="' + col(e.tr) + '"' +
+        tipAttr(TR[e.tr].name + ' · ' + fh(b[1] / 3600) + '\n' + pad(Lc.getUTCHours()) + ':' + pad(Lc.getUTCMinutes()) + (t ? '\n' + t.t : '')) + '/>';
+    });
+  });
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
+}
+function hourBars(r){
+  const W = 680, H = 120, L = 6, B = 20, T = 8, w = (W - L * 2) / 24, max = Math.max(1, ...r.byHour), best = r.byHour.indexOf(Math.max(...r.byHour));
+  let g = '<line x1="' + L + '" x2="' + (W - L) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="var(--line)"/>';
+  r.byHour.forEach((v, h) => {
+    const bh = (H - T - B) * v / max, x = L + h * w + (w - Math.min(18, w - 4)) / 2, bw = Math.min(18, w - 4);
+    if (v) g += '<rect x="' + x + '" y="' + (H - B - bh) + '" width="' + bw + '" height="' + bh + '" rx="2" fill="' + (h === best ? 'var(--accent)' : 'var(--faint)') + '"/>';
+    if (h % 3 === 0) g += '<text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + pad(h) + '</text>';
+    g += '<rect class="hit" x="' + (L + h * w) + '" y="' + T + '" width="' + w + '" height="' + (H - T - B) + '"' + tipAttr(pad(h) + ':00 to ' + pad((h + 1) % 24) + ':00\n' + fh(hrs(v)) + ' of focus') + '/>';
+  });
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
+}
+function yearStrip(){
+  const W = 680, H = 210, L = 34, B = 40, T = 12, n = 52, slot = (W - L - 6) / n, bw = Math.max(4, slot - 3), cw = curWeek();
+  const buds = [], acts = [];
+  for (let w = 1; w <= n; w++){ buds.push(budget(w)); const ws = weekStart(w); acts.push(w <= cw ? hrs(range(ws, addDays(ws, 7)).tot) : null); }
+  const max = Math.max(5, ...buds.map(sumObj), ...acts.map(a => a || 0)), step = max > 20 ? 10 : 5, top = Math.ceil(max / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top);
+  let g = '';
+  for (let h = 0; h <= top; h += step) g += '<line x1="' + L + '" x2="' + W + '" y1="' + y(h) + '" y2="' + y(h) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (y(h) + 3) + '" text-anchor="end">' + h + 'h</text>';
+  PERIODS.forEach(p => {
+    const x0 = L + (p.a - 1) * slot, x1 = L + p.b * slot;
+    g += '<line x1="' + x0 + '" x2="' + x0 + '" y1="' + T + '" y2="' + (H - B + 12) + '" stroke="var(--line)"/>';
+    if (x1 - x0 > 34) g += '<text x="' + ((x0 + x1) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(p.short) + '</text>';
+  });
+  for (let w = 1; w <= n; w++){
+    const x = L + (w - 1) * slot + (slot - bw) / 2, b = buds[w - 1]; let acc = 0;
+    const order = PLAN_TRACKS.filter(t => b[t] > 0);
+    order.forEach((t, j) => {
+      const y0 = y(acc), hgt = Math.max(0.5, y0 - y(acc + b[t]) - (j < order.length - 1 ? 1.5 : 0));
+      g += '<rect x="' + x + '" y="' + (y0 - hgt) + '" width="' + bw + '" height="' + hgt + '" fill="' + col(t) + '" opacity="' + (w < cw ? .38 : .8) + '"/>';
+      acc += b[t];
+    });
+    if (acts[w - 1] != null) g += '<line x1="' + (x - 1.5) + '" x2="' + (x + bw + 1.5) + '" y1="' + y(acts[w - 1]) + '" y2="' + y(acts[w - 1]) + '" stroke="var(--ink)" stroke-width="2"/>';
+    if (w === cw) g += '<path d="M' + (x + bw / 2 - 4) + ',' + (H - B + 3) + 'h8l-4,6z" fill="var(--accent)"/>';
+    if (w % 4 === 1) g += '<text x="' + (x + bw / 2) + '" y="' + (H - B + 22) + '" text-anchor="middle">' + fmtDay(weekStart(w)) + '</text>';
+    const ws = weekStart(w), lines = ['Week ' + w + ' · ' + fmtRange(ws, addDays(ws, 6)), 'Planned ' + fh(sumObj(b)) + ': ' + order.map(t => TR[t].name + ' ' + fh(b[t])).join(', ')];
+    if (acts[w - 1] != null) lines.push('Done ' + fh(acts[w - 1]));
+    g += '<rect class="hit" x="' + (L + (w - 1) * slot) + '" y="' + T + '" width="' + slot + '" height="' + (H - T - B) + '"' + tipAttr(lines.join('\n')) + '/>';
+  }
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
+}
+function pvaRows(act, bud, edit){
+  const tracks = TRACKS.map(t => t.id).filter(t => (bud[t] || 0) > 0 || (act[t] || 0) > 0 || (edit && PLAN_TRACKS.indexOf(t) !== -1));
+  if (!tracks.length) return '<p class="sub">Nothing planned and nothing logged in this week.</p>';
+  const mx = Math.max(1, ...tracks.map(t => Math.max(bud[t] || 0, hrs(act[t] || 0))));
+  return tracks.map(t => {
+    const a = hrs(act[t] || 0), b = bud[t] || 0;
+    return '<div class="pva"><span><i class="sw" style="background:' + col(t) + '"></i>' + esc(TR[t].name) + '</span>' +
+      '<div class="track"><div class="a" style="width:' + (a / mx * 100).toFixed(1) + '%;background:' + col(t) + '"></div>' + (b ? '<div class="pl" style="left:calc(' + (b / mx * 100).toFixed(1) + '% - 1px)"></div>' : '') + '</div>' +
+      (edit && PLAN_TRACKS.indexOf(t) !== -1
+        ? '<span class="n"><input type="number" min="0" step="0.5" id="bud-' + t + '" data-bud="' + t + '" value="' + b + '" aria-label="Planned hours for ' + esc(TR[t].name) + '"></span>'
+        : '<span class="n">' + fh(a) + ' / ' + (b ? fh(b) : 'none') + '</span>') + '</div>';
+  }).join('');
+}
+const ro = (k, v, sub) => '<div class="ro"><small>' + k + '</small><strong>' + v + '</strong><em>' + (sub || '&nbsp;') + '</em></div>';
+
+/* ---------- pieces shared by views ---------- */
+function taskOptions(track, sel){
+  let ids = [];
+  if (track === 'uni') ids = UNI.map(u => u[0]);
+  else if (QUEUE[track]){
+    const w = Math.max(1, curWeek()), sc = sched(), seen = {};
+    [((sc.plan[w] || {})[track] || []), ((sc.plan[w + 1] || {})[track] || [])].forEach(a => a.forEach(x => { if (!seen[x.id]){ seen[x.id] = 1; ids.push(x.id); } }));
+    queueOf(track).filter(id => !doneMap()[id] && !seen[id]).slice(0, 12).forEach(id => ids.push(id));
+  }
+  if (sel && ids.indexOf(sel) === -1 && taskOf(sel)) ids.unshift(sel);
+  return '<option value="">No task, only the track</option>' + ids.map(id => { const t = taskOf(id); return '<option value="' + esc(id) + '"' + (id === sel ? ' selected' : '') + '>' + esc(t.t) + '</option>'; }).join('');
+}
+const trackOptions = sel => TRACKS.map(t => '<option value="' + t.id + '"' + (t.id === sel ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('');
+function taskLine(id, o){
+  const t = taskOf(id); if (!t) return '';
+  const done = !!doneMap()[id], lg = loggedH(id), est = t.h || 0, over = est && lg > est * 1.15;
+  const title = t.link ? '<a href="' + t.link + '" target="_blank" rel="noopener">' + esc(t.t) + '</a>' : esc(t.t);
+  const meta = [];
+  if (o && o.plan) meta.push('<span>' + fh(o.plan) + ' planned this week</span>');
+  if (o && o.did) meta.push('<span>' + fh(o.did) + ' done this week</span>');
+  if (est && done && !lg) meta.push('<span>' + fh(est) + ' planned</span>');
+  else if (est) meta.push('<span' + (over ? ' class="chip warn"' : '') + '>' + fh(lg) + ' of ' + fh(est) + ' in total</span>');
+  else if (lg) meta.push('<span>' + fh(lg) + ' in total</span>');
+  if (t.fa) meta.push('<span class="fa">' + esc(t.fa) + '</span>');
+  if (t.note) meta.push('<span>' + esc(t.note) + '</span>');
+  if (o && o.when) meta.push('<span>' + o.when + '</span>');
+  if (t.custom) meta.push('<span class="chip">yours</span>');
+  const box = t.track === 'uni' ? '' : '<input type="checkbox" data-done="' + esc(id) + '"' + (done ? ' checked' : '') + (S.canWrite ? '' : ' disabled') + ' aria-label="Mark done: ' + esc(t.t) + '">';
+  return '<li class="' + (done ? 'done' : '') + (box ? '' : ' plain') + '">' + box + '<div class="t"><b>' + title + '</b><div class="meta">' + meta.join('') + '</div></div>' +
+    '<span class="n">' + (t.custom && S.canWrite ? '<button class="x" type="button" data-act="del-custom" data-id="' + esc(id) + '" aria-label="Delete this task">×</button>' : '') + '</span></li>';
+}
+function eventsIn(a, bEx){ return EVENTS.filter(e => e.day >= a && e.day < bEx); }
+
+/* ---------- views ---------- */
+function vToday(){
+  const day = S.day, w = weekNo(day), p = periodOf(w), tgt = dayTarget(day), act = IDX.byDay[day] || {};
+  const a = hrs(sumObj(act)), tg = sumObj(tgt), ws = weekStartOf(day), wk = range(ws, addDays(ws, 7)), wb = sumObj(budget(w));
+  const cls = classesOn(day), ch = classHours(day);
+  const next = EVENTS.filter(e => e.day >= day && e.k !== 'info')[0];
+  $('#navLabel').innerHTML = DOW[dowOf(day)] + ' ' + fmtDay(day) + ' ' + day.slice(0, 4) + '<small>' + fmtJY(day) + (p ? ' · week ' + w + ' · ' + esc(p.name) : '') + '</small>';
+  let html = '<div class="readouts">' +
+    ro('Focus this day', fh(a) + (tg ? ' <i>/ ' + fh(tg) + '</i>' : ''), tg ? (a >= tg ? 'plan met' : fh(tg - a) + ' to go') : 'nothing planned') +
+    ro('This week', fh(hrs(wk.tot)) + (wb ? ' <i>/ ' + fh(wb) + '</i>' : ''), wk.active + ' active day' + (wk.active === 1 ? '' : 's')) +
+    ro('In class', ch ? fh(ch) : 'none', cls.length ? cls.length + ' class' + (cls.length === 1 ? '' : 'es') : (p && p.kind === 'teach' && w > TERM1[1] ? 'timetable not set yet' : 'free day')) +
+    ro('Next fixed date', next ? diffDays(day, next.day) + ' <i>days</i>' : 'none', next ? esc(next.t.split(',')[0]) : '') + '</div>';
+
+  /* log */
+  const f = S.form, tm = S.timer;
+  html += '<section class="card"><h2>Log time</h2><p class="sub">Use the timer, or type the minutes after you finish. The entry goes to the day shown above.</p>';
+  if (!S.canWrite) html += '<p class="note">Sign in to claude.ai to log time. The plan below still works.</p>';
+  else {
+    if (tm){
+      const t = taskOf(tm.task);
+      html += '<div class="timer"><strong id="tmr">0:00</strong><span><i class="sw" style="background:' + col(tm.track) + '"></i>' + esc(TR[tm.track] ? TR[tm.track].name : 'Other') + (t ? ' · ' + esc(t.t) : '') + '</span>' +
+        '<button class="btn" type="button" data-act="stop-timer">Stop and save</button><button class="btn sec" type="button" data-act="drop-timer">Discard</button></div>';
+    }
+    html += '<form class="log" id="logForm"' + (tm ? ' style="margin-top:10px"' : '') + '>' +
+      '<select id="fTrack" aria-label="Track">' + trackOptions(f.track) + '</select>' +
+      '<select id="fTask" aria-label="Task">' + taskOptions(f.track, f.task) + '</select>' +
+      '<input id="fMin" type="number" min="1" max="600" step="1" placeholder="Minutes" value="' + esc(f.min) + '" aria-label="Minutes">' +
+      '<input class="wide" id="fNote" maxlength="200" placeholder="Note (optional)" value="' + esc(f.note) + '" aria-label="Note">' +
+      '<div class="wide row"><div class="quick"><span class="note">Quick add:</span>' + [25, 50, 60, 90].map(m => '<button type="button" data-act="add-min" data-min="' + m + '">' + m + ' min</button>').join('') + '</div>' +
+      '<div class="acts">' + (tm ? '' : '<button class="btn sec" type="button" data-act="start-timer">Start timer</button>') + '<button class="btn" type="submit">Add entry</button></div></div></form>';
+  }
+  html += '</section>';
+
+  /* day line */
+  html += '<section class="card"><h2>The day</h2><p class="sub">Classes on top, focus below, placed by clock time.</p>' + dayLine(day) +
+    legendHTML(TRACKS.map(t => t.id).filter(t => act[t] > 0)) + '</section>';
+
+  /* plan for the day */
+  const sc = sched(), cw = Math.max(1, curWeek());
+  let pl = '';
+  cls.forEach(c => { pl += '<li class="plain"><div class="t"><b>' + esc(c.n) + '</b><div class="meta"><span>' + c.s + ' to ' + c.e + '</span><span class="fa">' + esc(c.fa) + '</span><span>' + esc(c.at) + '</span></div></div><span class="n">class</span></li>'; });
+  PLAN_TRACKS.forEach(t => {
+    if (!tgt[t]) return;
+    let ids = t === 'uni' ? uniPlan(w).filter(x => !cls.length || cls.some(c => TASKS[x.id].t === c.n)).map(x => x.id) : ((sc.plan[Math.max(w, cw)] || {})[t] || []).map(x => x.id);
+    if (t === 'uni' && !ids.length) ids = uniPlan(w).map(x => x.id);
+    const names = ids.slice(0, 2).map(id => esc(taskOf(id).t)).join(' · ');
+    pl += '<li class="plain"><div class="t"><b><i class="sw" style="background:' + col(t) + '"></i>' + esc(TR[t].name) + '</b><div class="meta"><span>' + (names || 'Nothing left in this track') + '</span></div></div><span class="n">' + fh(hrs(act[t] || 0)) + ' / ' + fh(tgt[t]) + '</span></li>';
+  });
+  eventsIn(day, addDays(day, 1)).forEach(e => { pl += '<li class="plain"><div class="t"><b>' + esc(e.t) + '</b></div><span class="n"><span class="chip ' + (e.k === 'exam' ? 'bad' : 'ai') + '">' + e.k + '</span></span></li>'; });
+  html += '<section class="card"><h2>Plan for this day</h2><p class="sub">Fixed classes first, then the focus blocks this day should hold.</p>' +
+    (pl ? '<ul class="items">' + pl + '</ul>' : '<div class="empty"><b>Nothing fixed on this day</b>The week view shows what is planned.</div>') + '</section>';
+
+  /* entries */
+  const list = (IDX.list[day] || []).slice().sort((x, y) => x.s.s - y.s.s);
+  html += '<section class="card"><div class="row"><h2>Entries</h2><span class="chip">' + list.length + '</span></div>';
+  if (!list.length) html += '<div class="empty"><b>No entries on this day</b>Start the timer above, or add the minutes when you finish.</div>';
+  else html += '<ul class="items">' + list.map(e => {
+    const s = e.s, L = new Date((s.s + (s.tz || 0) * 60) * 1000), t = taskOf(s.task);
+    const assign = (!s.task && S.canWrite) ? '<div class="meta"><select id="as-tr-' + esc(e.key) + '" data-as="track" data-m="' + e.month + '" data-k="' + esc(e.key) + '" aria-label="Track for this entry">' + trackOptions(e.tr) + '</select>' +
+      '<select id="as-ta-' + esc(e.key) + '" data-as="task" data-m="' + e.month + '" data-k="' + esc(e.key) + '" aria-label="Task for this entry">' + taskOptions(e.tr, '') + '</select></div>' : '';
+    return '<li class="plain"><div class="t"><b><i class="sw" style="background:' + col(e.tr) + '"></i>' + esc(TR[e.tr].name) + (t ? ' · ' + esc(t.t) : '') + '</b>' +
+      '<div class="meta"><span>' + pad(L.getUTCHours()) + ':' + pad(L.getUTCMinutes()) + '</span>' + (s.tag ? '<span>tag ' + esc(s.tag) + '</span>' : '') + (s.src ? '<span>' + esc(s.src) + '</span>' : '<span>Focusmeter</span>') + (s.note ? '<span>' + esc(s.note) + '</span>' : '') + '</div>' + assign + '</div>' +
+      '<span class="n">' + fh(hrs(s.focus || 0)) + (S.canWrite ? ' <button class="x" type="button" data-act="del-entry" data-m="' + e.month + '" data-k="' + esc(e.key) + '" aria-label="Delete entry">×</button>' : '') + '</span></li>';
+  }).join('') + '</ul>';
+  html += '</section>';
+  return html;
+}
+
+function weekPlan(w){
+  const cw = curWeek(), sc = sched(), b = budget(w), ws = weekStart(w), act = range(ws, addDays(ws, 7)).byTrack, worked = IDX.byTaskWeek[w] || {};
+  let html = '';
+  PLAN_TRACKS.forEach(tr => {
+    const items = {};
+    (tr === 'uni' ? uniPlan(w) : (w >= cw ? ((sc.plan[w] || {})[tr] || []) : [])).forEach(x => { items[x.id] = {plan:x.h, did:0}; });
+    for (const id in worked){ const t = taskOf(id); if (t && t.track === tr){ (items[id] = items[id] || {plan:0, did:0}).did = hrs(worked[id]); } }
+    const ids = Object.keys(items);
+    if (!ids.length && !(b[tr] > 0)) return;
+    html += '<div class="grp"><i class="sw" style="background:' + col(tr) + '"></i>' + esc(TR[tr].long) + '<span class="h">' + fh(hrs(act[tr] || 0)) + ' of ' + fh(b[tr] || 0) + '</span></div>';
+    html += ids.length ? '<ul class="items">' + ids.map(id => taskLine(id, items[id])).join('') + '</ul>'
+      : '<p class="sub" style="margin:4px 0 0">' + (w < cw ? 'No time was logged on a task in this track.' : (b[tr] > 0 && hrs(act[tr] || 0) >= b[tr]) ? 'The hours for this week are done. Log with a task name to see it here.' : 'Nothing is waiting in this track.') + '</p>';
+  });
+  return html || '<div class="empty"><b>No plan for this week</b>The plan starts on ' + fmtDay(START) + '.</div>';
+}
+function vWeek(){
+  const w = S.week, ws = weekStart(w), we = addDays(ws, 7), p = periodOf(w), r = range(ws, we), b = budget(w), bt = sumObj(b);
+  const days = [...Array(7)].map((_, i) => addDays(ws, i));
+  $('#navLabel').innerHTML = 'Week ' + w + ' · ' + fmtRange(ws, addDays(ws, 6)) + '<small>' + fmtJ(ws) + ' to ' + fmtJ(addDays(ws, 6)) + (p ? ' · ' + esc(p.name) : ' · before the plan starts') + '</small>';
+  const onPlan = bt ? Math.round(PLAN_TRACKS.reduce((s, t) => s + Math.min(hrs(r.byTrack[t] || 0), b[t]), 0) / bt * 100) : 0;
+  const cls = days.reduce((s, d) => s + classHours(d), 0);
+  let big = '', bv = 0; for (const t in r.byTrack) if (r.byTrack[t] > bv){ bv = r.byTrack[t]; big = t; }
+  let html = '<div class="readouts">' +
+    ro('Focus', fh(hrs(r.tot)) + (bt ? ' <i>/ ' + fh(bt) + '</i>' : ''), bt ? (hrs(r.tot) >= bt ? 'week plan met' : fh(bt - hrs(r.tot)) + ' to go') : 'no plan') +
+    ro('On plan', bt ? onPlan + '%' : 'none', 'hours that went where planned') +
+    ro('Active days', r.active + ' <i>/ 7</i>', big ? 'most time: ' + esc(TR[big].name) : 'no focus yet') +
+    ro('In class', cls ? fh(cls) : 'none', p ? KIND[p.kind] : '') + '</div>';
+  html += '<section class="card"><h2>Focus per day</h2><p class="sub">Bars show logged focus, split by track. The short line across a bar is the plan for that day.</p>' + stackBars(days, {target:true}) +
+    legendHTML(TRACKS.map(t => t.id).filter(t => r.byTrack[t] > 0), true) + '</section>';
+  html += '<section class="card"><div class="row"><h2>Planned and done, by track</h2>' + (S.canWrite && p ? '<button class="ghost" type="button" data-act="' + (S.editBud ? 'save-bud' : 'edit-bud') + '">' + (S.editBud ? 'Save hours' : 'Change the hours') + '</button>' : '') + '</div>' +
+    '<p class="sub">Bar: hours logged. Upright line: hours planned for this week.' + (S.budgets[ws] ? ' You changed this week by hand.' : '') + '</p>' + pvaRows(r.byTrack, b, S.editBud) + '</section>';
+  const ev = eventsIn(ws, we);
+  html += '<section class="card"><h2>What to work on</h2><p class="sub">The next tasks of each track, in order, filled up to that track\'s hours. It moves when you tick a task or log time.</p>' +
+    (ev.length ? '<ul class="items">' + ev.map(e => '<li class="plain"><div class="t"><b>' + esc(e.t) + '</b><div class="meta"><span>' + DOW[dowOf(e.day)] + ' ' + fmtDay(e.day) + ' · ' + fmtJ(e.day) + '</span></div></div><span class="n"><span class="chip ' + (e.k === 'exam' ? 'bad' : 'ai') + '">' + e.k + '</span></span></li>').join('') + '</ul>' : '') +
+    weekPlan(w) + '</section>';
+  let rows = '';
+  days.forEach(d => {
+    const c = classesOn(d), t = dayTarget(d), a = hrs(sumObj(IDX.byDay[d]));
+    rows += '<tr' + (d === today() ? ' class="cur"' : '') + '><td>' + DOW[dowOf(d)] + ' ' + fmtDay(d) + '</td><td>' + (c.length ? c.map(x => x.s + ' ' + esc(x.n)).join('<br>') : 'none') + '</td><td>' +
+      (Object.keys(t).length ? Object.keys(t).map(k => '<i class="sw" style="background:' + col(k) + '"></i>' + esc(TR[k].name) + ' ' + fh(t[k])).join('<br>') : 'rest') + '</td><td class="n">' + fh(a) + ' / ' + fh(sumObj(t)) + '</td></tr>';
+  });
+  html += '<section class="card"><h2>Shape of the week</h2><p class="sub">Which track sits on which day. Light class days get the long blocks.</p><div class="scroll"><table class="t"><thead><tr><th>Day</th><th>Classes</th><th>Focus plan</th><th class="n">Done / plan</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+  return html;
+}
+
+function vMonth(){
+  const m = S.month, y = +m.slice(0, 4), mo = +m.slice(5), first = m + '-01', nd = new Date(Date.UTC(y, mo, 0)).getUTCDate(), end = addDays(first, nd);
+  const pm = new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7), r = range(first, end), pv = range(pm + '-01', first);
+  $('#navLabel').innerHTML = MONL[mo - 1] + ' ' + y + '<small>' + JM[jalali(first)[1] - 1] + ' and ' + JM[jalali(addDays(end, -1))[1] - 1] + ' ' + jalali(addDays(end, -1))[0] + '</small>';
+  const days = [...Array(nd)].map((_, i) => addDays(first, i));
+  let bud = 0; days.forEach(d => bud += sumObj(dayTarget(d)));
+  const delta = hrs(r.tot - pv.tot);
+  let bigT = '', bigV = 0, bestD = '', bestV = 0;
+  for (const t in r.byTrack) if (r.byTrack[t] > bigV){ bigV = r.byTrack[t]; bigT = t; }
+  for (const d in r.days) if (r.days[d] > bestV){ bestV = r.days[d]; bestD = d; }
+  let html = '<div class="readouts">' +
+    ro('Focus', fh(hrs(r.tot)) + (bud ? ' <i>/ ' + fh(bud) + '</i>' : ''), pv.tot ? (delta >= 0 ? 'up ' : 'down ') + fh(Math.abs(delta)) + ' on the month before' : 'first month with a log') +
+    ro('Active days', r.active + ' <i>/ ' + nd + '</i>', r.active ? fh(hrs(r.tot) / r.active) + ' per active day' : 'no days over 10 minutes') +
+    ro('Biggest track', bigT ? esc(TR[bigT].name) : 'none', bigT ? Math.round(bigV / r.tot * 100) + '% of the month' : '') +
+    ro('Best day', bestD ? fh(hrs(bestV)) : 'none', bestD ? DOW[dowOf(bestD)] + ' ' + fmtDay(bestD) : '') + '</div>';
+  if (!r.tot) html += '<section class="card"><div class="empty"><b>No focus logged in this month</b>Log time on the Today tab, or import a Focusmeter export.</div></section>';
+  html += '<section class="card"><h2>Focus per day</h2><p class="sub">Every day of the month, split by track.' + (bud > 0 ? ' The short line across a bar is the plan for that day.' : '') + '</p>' + stackBars(days, {month:true, target:true}) + legendHTML(TRACKS.map(t => t.id).filter(t => r.byTrack[t] > 0), bud > 0) + '</section>';
+  const tot = r.tot || 1;
+  html += '<section class="card"><h2>Where the month went</h2><p class="sub">Share of logged focus by track.</p>' +
+    (r.tot ? TRACKS.filter(t => r.byTrack[t.id] > 0).sort((a, b) => r.byTrack[b.id] - r.byTrack[a.id]).map(t => '<div class="pva"><span><i class="sw" style="background:' + col(t.id) + '"></i>' + esc(t.name) + '</span><div class="track"><div class="a" style="width:' + (r.byTrack[t.id] / tot * 100).toFixed(1) + '%;background:' + col(t.id) + '"></div></div><span class="n">' + fh(hrs(r.byTrack[t.id])) + ' · ' + Math.round(r.byTrack[t.id] / tot * 100) + '%</span></div>').join('') : '<p class="sub">Nothing logged yet.</p>') + '</section>';
+  const max = Math.max(1, ...days.map(d => r.days[d] || 0));
+  let cal = ''; for (let i = 0; i < 7; i++) cal += '<div class="h">' + DOW[(6 + i) % 7][0] + '</div>';
+  for (let i = 0; i < (dowOf(first) - 6 + 7) % 7; i++) cal += '<div style="background:none"></div>';
+  days.forEach(d => { const v = r.days[d] || 0, q = v / max; cal += '<div' + tipAttr(dayTip(d, true)) + ' style="background:' + (v ? 'color-mix(in srgb,var(--accent) ' + Math.round(14 + q * 76) + '%,var(--panel))' : 'var(--soft)') + ';' + (q > .5 ? 'color:var(--panel)' : '') + '">' + +d.slice(8) + '</div>'; });
+  html += '<section class="card"><h2>Calendar</h2><p class="sub">A stronger colour means more focus on that day. Weeks start on Saturday.</p><div class="cal">' + cal + '</div></section>';
+  let wk = '', w0 = weekStartOf(first);
+  while (w0 < end){ const s2 = range(w0, addDays(w0, 7)), bb = sumObj(budget(weekNo(w0))), mx = Math.max(bb, hrs(s2.tot), 20);
+    wk += '<div class="pva"><span>' + fmtDay(w0) + '</span><div class="track"><div class="a" style="width:' + (hrs(s2.tot) / mx * 100).toFixed(1) + '%;background:var(--accent)"></div>' + (bb ? '<div class="pl" style="left:calc(' + (bb / mx * 100).toFixed(1) + '% - 1px)"></div>' : '') + '</div><span class="n">' + fh(hrs(s2.tot)) + ' / ' + (bb ? fh(bb) : 'none') + '</span></div>';
+    w0 = addDays(w0, 7); }
+  html += '<section class="card"><h2>Week totals</h2><p class="sub">Bar: logged. Upright line: planned for that week.</p>' + wk + '</section>';
+  html += '<section class="card"><h2>When you focus</h2><p class="sub">Focus by hour of the day in this month. The strongest hour is highlighted.</p>' + hourBars(r) + '</section>';
+  return html;
+}
+
+function vPlan(){
+  const sc = sched(), bs = baseline(), done = doneMap(), bd = {}; BASE_DONE.forEach(id => bd[id] = 1);
+  let best = 0, bestW = '';
+  for (let d = weekStartOf(addDays(today(), -400)); d <= today(); d = addDays(d, 7)){ const t = hrs(range(d, addDays(d, 7)).tot); if (t > best){ best = t; bestW = d; } }
+  const wk = S.settings.weekly || BASE_WEEKLY;
+  let html = '<section class="card"><h2>How much time the plan uses</h2><p class="sub">Focus hours a week outside class, in a normal teaching week. Exam weeks, breaks and summer scale with it.</p>' +
+    '<div class="row"><label for="weekly" class="note"><b>Hours a week</b></label><select id="weekly"' + (S.canWrite ? '' : ' disabled') + '>' + [10, 12, 14, 16, 18, 20, 24].map(h => '<option value="' + h + '"' + (h === wk ? ' selected' : '') + '>' + h + ' hours</option>').join('') + '</select></div>' +
+    '<p class="note" style="margin:10px 0 0">' + (best ? 'Your best logged week so far is <b>' + fh(best) + '</b> (week of ' + fmtDay(bestW) + ' ' + bestW.slice(0, 4) + '). ' : '') +
+    'On top of this you sit 18.5 hours a week in class this term. If a week falls apart, keep the floor: 3 hours of Quant, 2 hours of University, and the Friday review.</p></section>';
+
+  html += '<section class="card"><h2>Where this leads</h2><p class="sub">Each line shows the date the plan gives today. It moves when you tick tasks and log time. A tag shows how far it has moved from the date first planned on ' + fmtDay(START) + '.</p><div class="ladder">';
+  [1, 2, 3].forEach(h => {
+    html += '<div class="rung"><h3>' + HORIZON[h][0] + '</h3><p>' + HORIZON[h][1] + '</p><ol>';
+    MILES.filter(m => m.h === h).forEach(m => {
+      const now = milestoneWeek(m, sc, done), was = milestoneWeek(m, bs, bd);
+      let line;
+      if (now.done) line = '<span class="chip ok">done</span>';
+      else if (now.late) line = '<span>after ' + weekLabel(160) + '</span>';
+      else {
+        const slip = (was.w && !m.fixed) ? now.w - was.w : 0;
+        line = '<span>' + weekLabel(now.w) + (m.fixed ? ' · fixed date' : '') + '</span>' +
+          (slip > 0 ? '<span class="chip warn">' + slip + ' week' + (slip === 1 ? '' : 's') + ' later than first planned</span>' : slip < 0 ? '<span class="chip ok">' + (-slip) + ' week' + (slip === -1 ? '' : 's') + ' sooner than first planned</span>' : '');
+      }
+      html += '<li>' + esc(m.t) + line + '</li>';
+    });
+    html += '</ol></div>';
+  });
+  html += '</div></section>';
+
+  html += '<section class="card"><h2>The year, week by week</h2><p class="sub">Each bar is one week\'s planned hours, split by track. The short line on a bar is what you logged. The small arrow marks this week.</p>' + yearStrip() + legendHTML(PLAN_TRACKS, false).replace('</div>', '<span><i class="tick"></i>logged</span></div>') + '</section>';
+
+  let rows = '';
+  const cw = curWeek();
+  PERIODS.forEach(p => {
+    const b = budget(p.a), a = weekStart(p.a), e = addDays(weekStart(p.b), 6);
+    rows += '<tr' + (cw >= p.a && cw <= p.b ? ' class="cur"' : '') + '><td>' + (p.a === p.b ? p.a : p.a + ' to ' + p.b) + '</td><td>' + fmtDay(a) + ' to ' + fmtDay(e) + ' ' + e.slice(0, 4) + '<br><span class="note">' + fmtJ(a) + ' to ' + fmtJ(e) + '</span></td><td>' + esc(p.name) + (p.est ? ' <span class="chip">estimate</span>' : '') + '</td>' +
+      PLAN_TRACKS.map(t => '<td class="n">' + (b[t] || 0) + '</td>').join('') + '<td class="n"><b>' + sumObj(b) + '</b></td></tr>';
+  });
+  html += '<section class="card"><h2>Hours a week in each part of the year</h2><p class="sub">You can change one week on the Week tab. Parts marked "estimate" have no timetable yet.</p><div class="scroll"><table class="t"><thead><tr><th>Weeks</th><th>Dates</th><th>Part</th>' + PLAN_TRACKS.map(t => '<th class="n">' + esc(TR[t].name) + '</th>').join('') + '<th class="n">Total</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+
+  html += '<section class="card"><h2>One hour, two goals</h2><p class="sub">Where one piece of work counts for more than one goal. This is how five goals fit in sixteen hours.</p><div class="scroll"><table class="t"><thead><tr><th>This work</th><th>Also serves</th></tr></thead><tbody>' +
+    OVERLAPS.map(o => '<tr><td><b>' + esc(o[0]) + '</b></td><td>' + esc(o[1]) + '</td></tr>').join('') + '</tbody></table></div></section>';
+
+  let tt = '';
+  [6, 0, 1, 2, 3].forEach(d => { tt += CLASSES.filter(c => c.d === d).map((c, i) => '<tr><td>' + (i ? '' : DOW[d]) + '</td><td class="n">' + c.s + ' to ' + c.e + '</td><td>' + esc(c.n) + ' <span class="fa">' + esc(c.fa) + '</span></td><td>' + esc(c.at) + '</td></tr>').join(''); });
+  html += '<section class="card"><h2>Fixed this term</h2><p class="sub">Classes in weeks 1 to 14, then the exams. Thursday and Friday have no class.</p><div class="scroll"><table class="t"><thead><tr><th>Day</th><th class="n">Time</th><th>Class</th><th>Where</th></tr></thead><tbody>' + tt + '</tbody></table></div>' +
+    '<h3>Exams and dates</h3><ul class="items">' + EVENTS.map(e => '<li class="plain"><div class="t"><b>' + esc(e.t) + '</b><div class="meta"><span>' + DOW[dowOf(e.day)] + ' ' + fmtDay(e.day) + ' ' + e.day.slice(0, 4) + ' · ' + fmtJY(e.day) + '</span></div></div><span class="n">' + (e.day >= today() ? diffDays(today(), e.day) + ' days' : 'past') + '</span></li>').join('') + '</ul>' +
+    '<p class="note" style="margin-top:8px">Not known yet: the exam dates of Production Planning and Microeconomics at the other university, and any midterm dates.</p></section>';
+
+  const tags = Object.keys(IDX.tags);
+  if (tags.length) html += '<section class="card"><h2>Focusmeter tags</h2><p class="sub">Imported sessions carry a tag. Say which track each tag belongs to.</p>' + tags.map(t =>
+    '<div class="pva" style="grid-template-columns:1fr auto auto"><span>' + esc(t) + '</span><span class="n">' + fh(hrs(IDX.tags[t])) + '</span><select data-tag="' + esc(t) + '"' + (S.canWrite ? '' : ' disabled') + ' aria-label="Track for tag ' + esc(t) + '">' + trackOptions(tagTrack(t)) + '</select></div>').join('') + '</section>';
+  return html;
+}
+
+function vTasks(){
+  const f = S.filter, sc = sched(), done = doneMap();
+  let html = '<div class="filters" role="group" aria-label="Track">' + PLAN_TRACKS.map(t => '<button type="button" data-act="filter" data-f="' + t + '" aria-pressed="' + (t === f) + '">' + esc(TR[t].name) + '</button>').join('') + '</div>';
+  const ids = f === 'uni' ? UNI.map(u => u[0]) : queueOf(f);
+  let est = 0, left = 0, nd = 0;
+  ids.forEach(id => { const t = taskOf(id); if (t.opt) return; est += t.h || 0; if (done[id]) nd++; else left += Math.max((t.h || 0) - loggedH(id), 0); });
+  const tot = hrs(Object.keys(IDX.byDay).reduce((s, d) => s + ((IDX.byDay[d] || {})[f] || 0), 0));
+  html += '<div class="readouts">' + ro('Tasks done', f === 'uni' ? 'by course' : nd + ' <i>/ ' + ids.filter(id => !taskOf(id).opt).length + '</i>', esc(TR[f].long)) +
+    ro('Whole track', est ? fh(est) : 'by week', est ? 'planned hours, all tasks' : 'hours are set per week') + ro('Still to do', est ? fh(left) : 'by week', est ? 'hours left on open tasks' : '') + ro('Logged here', fh(tot), 'on this track, in this page') + '</div>';
+  if (S.canWrite && f !== 'uni') html += '<section class="card"><h2>Add your own task</h2><p class="sub">It goes to the front of this track.</p><form id="addTask" class="log" style="grid-template-columns:1fr 90px auto"><input id="nTitle" maxlength="160" placeholder="Task" required aria-label="Task title"><input id="nEst" type="number" min="0.5" step="0.5" placeholder="Hours" required aria-label="Hours"><button class="btn" type="submit">Add</button></form></section>';
+  const groups = [], gmap = {};
+  ids.forEach(id => { const t = taskOf(id), g = t.grp || 'Yours'; if (!gmap[g]){ gmap[g] = {name:g, ids:[]}; groups.push(gmap[g]); } gmap[g].ids.push(id); });
+  const firstOpen = groups.find(g => g.ids.some(id => !done[id] && !taskOf(id).opt));
+  groups.forEach(g => {
+    const gd = g.ids.filter(id => done[id]).length, ge = g.ids.reduce((s, id) => s + (taskOf(id).h || 0), 0), gl = g.ids.reduce((s, id) => s + loggedH(id), 0);
+    const key = f + '|' + g.name, open = S.openGrp[key] != null ? S.openGrp[key] : (g === firstOpen || f === 'uni' || groups.length < 3);
+    html += '<section class="card"><details data-grp="' + esc(key) + '"' + (open ? ' open' : '') + '><summary class="row" style="cursor:pointer"><h2>' + esc(g.name) + '</h2><span class="n note">' + (f === 'uni' ? fh(gl) + ' logged' : gd + '/' + g.ids.length + ' done · ' + fh(gl) + ' of ' + fh(ge)) + '</span></summary><ul class="items">' +
+      g.ids.map(id => {
+        const t = taskOf(id); let when = '';
+        if (f !== 'uni' && !done[id]){
+          if (t.opt) when = 'optional, not in the plan';
+          else if (sc.first[id] != null) when = sc.first[id] === sc.fin[id] ? 'planned: week ' + sc.first[id] + ' (' + fmtDay(weekStart(sc.first[id])) + ')' : 'planned: weeks ' + sc.first[id] + ' to ' + (sc.fin[id] || 'later') + ' (from ' + fmtDay(weekStart(sc.first[id])) + ')';
+          else when = 'later than the plan reaches';
+        }
+        return taskLine(id, {when: when});
+      }).join('') + '</ul></details></section>';
+  });
+  return html;
+}
+
+function vReview(){
+  const w = S.week, a = weekStart(w), r = S.reviews[a] || {}, rg = range(a, addDays(a, 7)), b = budget(w);
+  $('#navLabel').innerHTML = 'Review · week ' + w + '<small>' + fmtRange(a, addDays(a, 6)) + '</small>';
+  const recs = String(r.recs || '').split('\n').map(x => x.replace(/^[-•*]\s*/, '').trim()).filter(Boolean), dis = S.canWrite ? '' : 'disabled';
+  return '<section class="card"><h2>The week in numbers</h2><p class="sub">Planned and done, by track.</p>' + pvaRows(rg.byTrack, b, false) + '</section>' +
+    '<section class="card"><div class="row"><h2>Claude\'s notes for this week</h2><span class="chip ai">Claude</span></div>' +
+    (recs.length ? '<ol class="recs">' + recs.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>' : '<p class="sub">Empty for now. In a chat, say "weekly review". Claude reads this ledger and writes its notes here.</p>') + '</section>' +
+    '<section class="card"><h2>Your notes</h2><p class="sub">Three short answers every Friday. Claude reads them at the next review.</p>' +
+    '<label class="f" for="rDone">What got done <span>Finished tasks, small wins</span></label><textarea id="rDone" ' + dis + '>' + esc(r.done) + '</textarea>' +
+    '<label class="f" for="rSlip">What slipped <span>And why, in one line</span></label><textarea id="rSlip" ' + dis + '>' + esc(r.slipped) + '</textarea>' +
+    '<label class="f" for="rMist">What to change next week <span>One thing only</span></label><textarea id="rMist" ' + dis + '>' + esc(r.mistakes) + '</textarea>' +
+    (S.canWrite ? '<div class="row" style="margin-top:12px"><span class="note">' + (r.updated ? 'Saved ' + new Date(r.updated).toLocaleString() : '') + '</span><button class="btn" type="button" data-act="save-review">Save notes</button></div>' : '') + '</section>';
+}
+
+/* ---------- render ---------- */
+const VIEWS = {today:vToday, week:vWeek, month:vMonth, plan:vPlan, tasks:vTasks, review:vReview};
+function render(){
+  if (!S.day) S.day = today();
+  if (S.week == null) S.week = Math.max(1, curWeek());
+  if (!S.month) S.month = today().slice(0, 7);
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === S.view)));
+  const hasNav = S.view !== 'plan' && S.view !== 'tasks';
+  $('#nav').hidden = !hasNav;
+  const keep = {}, act = document.activeElement, fid = (act && act.id && $('#main').contains(act)) ? act.id : '';
+  document.querySelectorAll('#main textarea[data-dirty]').forEach(e => keep[e.id] = e.value);
+  $('#main').innerHTML = VIEWS[S.view]();
+  for (const id in keep){ const e = document.getElementById(id); if (e){ e.value = keep[id]; e.dataset.dirty = '1'; } }
+  if (fid){ const e = document.getElementById(fid); if (e) e.focus({preventScroll:true}); }
+  $('#syncInfo').textContent = S.db ? (IDX.n + ' entries stored') : (S.ready ? 'not signed in: plan only' : 'connecting');
+  tick();
+}
+const editing = () => { const a = document.activeElement; return a && $('#main').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+function soft(){ if (editing()) S.pending = true; else render(); }
+function tick(){
+  const el = document.getElementById('tmr'); if (!el || !S.timer) return;
+  const s = Math.max(0, Math.floor((Date.now() - S.timer.start) / 1000));
+  el.textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) : Math.floor(s / 60)) + ':' + pad(s % 60);
+}
+setInterval(tick, 1000);
+
+/* ---------- writes ---------- */
+const Q = {}, PEND = {};
+let timerEnding = false;
+function put(path, data){
+  const p = (Q[path] || Promise.resolve()).then(() => data === null ? S.db.doc(path).delete() : S.db.doc(path).set(data));
+  Q[path] = p.catch(() => {});
+  return p;
+}
+const del = path => put(path, null);
+function fail(err, what){ toast(err && err.code === 'quota_exceeded' ? 'Storage is full. Ask Claude to archive old months.' : 'Could not ' + what + '. Try again in a moment.'); }
+/* A change shows on screen at once. Until the store confirms it, snapshots of that document are held back,
+   so a slow answer to an earlier write can never wipe a newer one (three quick ticks keep all three). */
+async function commit(path, body, what){
+  const pd = PEND[path] = PEND[path] || {n:0}; pd.body = body; pd.n++;
+  let ok = true;
+  try { await put(path, body); } catch (err) { ok = false; fail(err, what); }
+  pd.n--;
+  if (!pd.n){ delete PEND[path]; if (!ok) resync(path); }
+  return ok;
+}
+function applyDoc(path, d){
+  if (path.indexOf('months/') === 0){ const m = Object.assign({}, S.months), k = path.slice(7); if (d) m[k] = d; else delete m[k]; S.months = m; reindex(); }
+  else if (path === 'progress/main'){ S.progress = d ? {done:Object.assign({}, d.done || {}), prior:Object.assign({}, d.prior || {})} : baseProgress(); SCHED = null; }
+  else if (path === 'settings/main'){ S.settings = Object.assign({weekly:BASE_WEEKLY, tagMap:{}}, d || {}); reindex(); }
+}
+async function resync(path){ try { const sn = await S.db.doc(path).get(); applyDoc(path, sn.exists ? sn.data() : null); render(); } catch (e) {} }
+function writeSessions(month, fn, what, colors){
+  const cur = S.months[month] || {}, sessions = Object.assign({}, cur.sessions || {});
+  fn(sessions);
+  const body = {sessions: sessions, tagColors: Object.assign({}, cur.tagColors || {}, colors || {}), updated: Date.now()};
+  S.months = Object.assign({}, S.months, {[month]: body}); reindex(); render();
+  return commit('months/' + month, body, what || 'save the entry');
+}
+function newSession(startMs, minutes, track, task, note, src){
+  const s = Math.floor(startMs / 1000), focus = Math.round(minutes * 60), tz = -new Date(startMs).getTimezoneOffset();
+  return {s:s, e:s + focus, tz:tz, type:'work', tag:'', done:true, stop:false, target:focus, paused:0, focus:focus, blocks:[[s, focus]], note:note || '', track:track, task:task || '', src:src};
+}
+function addSession(sess){
+  const L = new Date((sess.s + sess.tz * 60) * 1000).toISOString(), month = L.slice(0, 7);
+  let key = L.slice(0, 19).replace(/[-:]/g, '');
+  return writeSessions(month, ss => { while (ss[key]) key += 'x'; ss[key] = sess; });
+}
+function setDone(id, on){
+  const pr = S.progress, done = Object.assign({}, pr.done || {});
+  if (on) done[id] = Date.now(); else delete done[id];
+  S.progress = {done: done, prior: Object.assign({}, pr.prior || {})}; SCHED = null; render();
+  return commit('progress/main', S.progress, 'save the tick');
+}
+function saveSettings(patch){
+  S.settings = Object.assign({}, S.settings, patch); reindex(); render();
+  return commit('settings/main', S.settings, 'save the setting');
+}
+
+/* ---------- events ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.view = b.dataset.view; S.editBud = false; try { localStorage.setItem('pl-view', S.view); } catch (e) {} render(); window.scrollTo(0, 0); });
+function shift(n){
+  if (S.view === 'today') S.day = addDays(S.day, n);
+  else if (S.view === 'month'){ const y = +S.month.slice(0, 4), m = +S.month.slice(5); S.month = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); }
+  else S.week = S.week + n;
+  S.editBud = false; render();
+}
+$('#prev').onclick = () => shift(-1);
+$('#next').onclick = () => shift(1);
+$('#now').onclick = () => { S.day = today(); S.week = Math.max(1, curWeek()); S.month = today().slice(0, 7); S.editBud = false; render(); };
+function logFromForm(minutes){
+  const f = S.form, min = +minutes;
+  if (!(min >= 1 && min <= 600)) return toast('Type the minutes first, between 1 and 600.');
+  const start = S.day === today() ? Date.now() - min * 60000 : new Date(+S.day.slice(0, 4), +S.day.slice(5, 7) - 1, +S.day.slice(8), 12, 0, 0).getTime();
+  S.form = Object.assign({}, f, {min:'', note:''});
+  addSession(newSession(start, min, f.track, f.task, f.note, 'typed')).then(() => toast('Added ' + min + ' minutes to ' + TR[f.track].name + '.'));
+}
+$('#main').addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'logForm') logFromForm($('#fMin').value);
+  if (e.target.id === 'addTask'){
+    const title = $('#nTitle').value.trim(), est = +$('#nEst').value; if (!title || !(est > 0)) return;
+    const id = 'x' + Date.now().toString(36), body = {id:id, t:title, h:est, track:S.filter, grp:'Yours', custom:true, created:Date.now()};
+    S.custom = [body].concat(S.custom); SCHED = null; render();
+    put('custom/' + id, body).catch(err => fail(err, 'add the task'));
+  }
+});
+$('#main').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'fMin') S.form.min = t.value;
+  if (t.id === 'fNote') S.form.note = t.value;
+  if (t.tagName === 'TEXTAREA') t.dataset.dirty = '1';
+});
+$('#main').addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'fTrack'){ S.form.track = t.value; S.form.task = ''; render(); return; }
+  if (t.id === 'fTask'){ S.form.task = t.value; return; }
+  if (t.id === 'weekly'){ saveSettings({weekly: +t.value}); return; }
+  if (t.dataset.done != null){ setDone(t.dataset.done, t.checked); return; }
+  if (t.dataset.tag != null){ const m = Object.assign({}, S.settings.tagMap || {}); m[t.dataset.tag] = t.value; saveSettings({tagMap: m}); return; }
+  if (t.dataset.as){
+    const k = t.dataset.k, isTrack = t.dataset.as === 'track', v = t.value;
+    writeSessions(t.dataset.m, ss => { const s = Object.assign({}, ss[k]); if (isTrack){ s.track = v; s.task = ''; } else { s.task = v; const tk = taskOf(v); if (tk) s.track = tk.track; } ss[k] = s; }, 'change the entry');
+  }
+});
+$('#main').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.grp) S.openGrp[d.dataset.grp] = d.open; }, true);
+$('#main').addEventListener('focusout', () => setTimeout(() => { if (S.pending && !editing()){ S.pending = false; render(); } }, 60));
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'add-min'){ logFromForm(b.dataset.min); }
+  else if (act === 'start-timer'){
+    const f = S.form; S.timer = {track:f.track, task:f.task, note:f.note, start:Date.now()}; render();
+    put('timer/current', S.timer).catch(err => fail(err, 'start the timer'));
+  }
+  else if (act === 'stop-timer' || act === 'drop-timer'){
+    const tm = S.timer; if (!tm) return;
+    S.timer = null; timerEnding = true;
+    if (act === 'stop-timer'){
+      const min = Math.min(600, Math.round((Date.now() - tm.start) / 60000));
+      if (min < 1) toast('Under one minute, so nothing was saved.');
+      else { const ss = newSession(tm.start, min, tm.track, tm.task, tm.note, 'timer'); await addSession(ss); toast('Saved ' + min + ' minutes.'); }
+    }
+    render();
+    try { await del('timer/current'); } catch (err) {}
+    timerEnding = false;
+  }
+  else if (act === 'del-entry'){
+    if (!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent = 'Delete?'; setTimeout(() => { if (b.isConnected){ b.classList.remove('sure'); b.textContent = '×'; } }, 3500); return; }
+    writeSessions(b.dataset.m, ss => { delete ss[b.dataset.k]; }, 'delete the entry');
+  }
+  else if (act === 'del-custom'){
+    if (!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent = 'Delete?'; return; }
+    const id = b.dataset.id; S.custom = S.custom.filter(c => c.id !== id); SCHED = null; render();
+    try { await del('custom/' + id); } catch (err) { fail(err, 'delete the task'); }
+  }
+  else if (act === 'edit-bud'){ S.editBud = true; render(); }
+  else if (act === 'save-bud'){
+    const ws = weekStart(S.week), body = {};
+    document.querySelectorAll('[data-bud]').forEach(i => { const v = +i.value; body[i.dataset.bud] = v >= 0 ? v : 0; });
+    S.budgets = Object.assign({}, S.budgets, {[ws]: body}); S.editBud = false; SCHED = null; render();
+    put('budgets/' + ws, body).catch(err => fail(err, 'save the hours'));
+  }
+  else if (act === 'filter'){ S.filter = b.dataset.f; render(); }
+  else if (act === 'save-review'){
+    const a = weekStart(S.week), cur = S.reviews[a] || {};
+    const body = Object.assign({}, cur, {week:a, done:$('#rDone').value, slipped:$('#rSlip').value, mistakes:$('#rMist').value, updated:Date.now()});
+    b.disabled = true;
+    try { await put('reviews/' + a, body); document.querySelectorAll('#main textarea').forEach(t => delete t.dataset.dirty); S.reviews = Object.assign({}, S.reviews, {[a]: body}); toast('Notes saved.'); render(); }
+    catch (err) { fail(err, 'save your notes'); b.disabled = false; }
+  }
+});
+
+/* tooltips: hover and keyboard focus show the same text */
+const tipEl = $('#tip');
+function showTip(el, x, y){
+  tipEl.textContent = el.dataset.tip; tipEl.hidden = false;
+  const r = tipEl.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  tipEl.style.left = Math.max(8, Math.min(vw - r.width - 8, x + 12)) + 'px';
+  tipEl.style.top = Math.max(8, y - r.height - 10) + 'px';
+}
+$('#main').addEventListener('pointermove', e => { const el = e.target.closest('[data-tip]'); if (el) showTip(el, e.clientX, e.clientY); else tipEl.hidden = true; });
+$('#main').addEventListener('pointerleave', () => tipEl.hidden = true);
+$('#main').addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el){ const r = el.getBoundingClientRect(); showTip(el, r.left + r.width / 2, r.top); } });
+$('#main').addEventListener('focusout', () => tipEl.hidden = true);
+window.addEventListener('scroll', () => tipEl.hidden = true, {passive:true});
+
+/* import a Focusmeter export, export everything as CSV */
+$('#impBtn').onclick = () => { if (!S.db || !S.canWrite) return toast('Importing needs you to be signed in.'); $('#file').click(); };
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let res; try { res = fmParseAny(await f.text()); } catch (err) { return toast('That file could not be read. Export as CSV from Focusmeter and try again.'); }
+  if (!res.sessions.length) return toast('No finished sessions found in that file.');
+  const byMonth = {}; res.sessions.forEach(s => { const key = s.key, month = s.month, rest = Object.assign({}, s); delete rest.key; delete rest.month; (byMonth[month] = byMonth[month] || {})[key] = rest; });
+  let added = 0, kept = 0;
+  for (const m of Object.keys(byMonth).sort()){
+    await writeSessions(m, ss => { for (const k in byMonth[m]){ if (ss[k]){ kept++; ss[k] = Object.assign({}, byMonth[m][k], {track: ss[k].track || '', task: ss[k].task || ''}); } else { added++; ss[k] = byMonth[m][k]; } } }, 'import the file', res.tagColors);
+  }
+  toast('Imported ' + added + ' new session' + (added === 1 ? '' : 's') + '. ' + kept + ' were already stored.');
+};
+$('#expBtn').onclick = async () => {
+  const rows = [['date','start','minutes','track','task_id','task','note','source','tag']];
+  Object.keys(IDX.list).sort().forEach(d => IDX.list[d].slice().sort((a, b) => a.s.s - b.s.s).forEach(e => {
+    const s = e.s, L = new Date((s.s + (s.tz || 0) * 60) * 1000), t = taskOf(s.task);
+    rows.push([d, pad(L.getUTCHours()) + ':' + pad(L.getUTCMinutes()), Math.round((s.focus || 0) / 60), e.tr, s.task || '', t ? t.t : '', s.note || '', s.src || 'focusmeter', s.tag || '']);
+  }));
+  const csv = rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\n');
+  if (!S.dl) return toast('Saving a file is not available in this view.');
+  try { await S.dl.save({filename:'program-ledger-log.csv', data:csv}); } catch (err) { if (!err || err.code !== 'declined') toast('Could not save the file.'); }
+};
+
+/* ---------- boot ---------- */
+{ const hv = (location.hash || '').slice(1); if (VIEWS[hv]) S.view = hv; }      /* a link ending in #week or #plan opens that tab */
+reindex(); render();
+(async () => {
+  let db = null;
+  try { db = (window.claude && window.claude.use) ? await window.claude.use('db') : null; } catch (e) {}
+  S.ready = true;
+  if (!db){ S.canWrite = false; render(); return; }
+  S.db = db;
+  try { S.dl = await window.claude.use('downloads'); } catch (e) {}
+  if (!S.dl) $('#expBtn').hidden = true;
+  const onErr = () => toast('Live updates stopped. Reload the page to reconnect.');
+  const data = s => (s && s.exists !== false && s.data) ? s.data() : null;
+  db.doc('settings/main').onSnapshot(s => { if (PEND['settings/main']) return; applyDoc('settings/main', data(s)); soft(); }, onErr);
+  db.doc('progress/main').onSnapshot(s => { if (PEND['progress/main']) return; applyDoc('progress/main', data(s)); soft(); }, onErr);
+  db.doc('timer/current').onSnapshot(s => { const d = data(s); if (timerEnding && d) return; S.timer = (d && d.start) ? Object.assign({}, d) : null; soft(); }, onErr);
+  db.collection('months').onSnapshot(q => { const m = {}; q.docs.forEach(d => m[d.id] = d.data()); for (const p in PEND) if (p.indexOf('months/') === 0) m[p.slice(7)] = PEND[p].body; S.months = m; reindex(); soft(); }, onErr);
+  db.collection('budgets').onSnapshot(q => { const m = {}; q.docs.forEach(d => m[d.id] = d.data()); S.budgets = m; SCHED = null; soft(); }, onErr);
+  db.collection('reviews').onSnapshot(q => { const m = {}; q.docs.forEach(d => m[d.id] = d.data()); S.reviews = m; soft(); }, onErr);
+  db.collection('custom').onSnapshot(q => { S.custom = q.docs.map(d => Object.assign({}, d.data(), {id:d.id, custom:true})).sort((a, b) => (b.created || 0) - (a.created || 0)); SCHED = null; soft(); }, onErr);
+})();
+</script>
+
+</body></html>

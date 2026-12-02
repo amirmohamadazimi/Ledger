@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "UserLedger": {
+      "title": "UserLedger",
+      "description": "Root user ledger document holding weekly target hours, tag mappings, completed task ticks, and prior hours.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weeklyHours": {
+          "type": "number",
+          "description": "Weekly target focus hours outside class (1 to 80)."
+        },
+        "tagMap": {
+          "type": "object",
+          "description": "Map of Focusmeter tag names to Program Ledger track IDs."
+        },
+        "doneTasks": {
+          "type": "object",
+          "description": "Map of completed task IDs to completion epoch ms."
+        },
+        "priorHours": {
+          "type": "object",
+          "description": "Map of task IDs to prior credited hours."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "weeklyHours", "tagMap", "doneTasks", "priorHours", "createdAt", "updatedAt"]
+    },
+    "FocusSession": {
+      "title": "FocusSession",
+      "description": "Single logged or imported focus or relaxing break session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "key": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "month": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "startEpoch": { "type": "number" },
+        "endEpoch": { "type": "number" },
+        "tzOffsetMin": { "type": "number" },
+        "type": { "type": "string", "enum": ["work", "rest"] },
+        "tag": { "type": "string", "maxLength": 80 },
+        "track": { "type": "string", "enum": ["quant", "uni", "scf", "res", "ai", "career", "other", "relax", ""] },
+        "taskId": { "type": "string", "maxLength": 64 },
+        "focusSec": { "type": "number" },
+        "pausedSec": { "type": "number" },
+        "targetSec": { "type": "number" },
+        "done": { "type": "boolean" },
+        "stopped": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 300 },
+        "source": { "type": "string", "enum": ["typed", "timer", "pomodoro", "focusmeter", "seed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "key", "month", "startEpoch", "endEpoch", "tzOffsetMin",
+        "type", "tag", "track", "taskId", "focusSec", "pausedSec", "targetSec",
+        "done", "stopped", "note", "source", "createdAt", "updatedAt"
+      ]
+    },
+    "ActiveTimer": {
+      "title": "ActiveTimer",
+      "description": "Currently running 50/10 Pomodoro, relax break, or stopwatch timer synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "track": { "type": "string", "enum": ["quant", "uni", "scf", "res", "ai", "career", "other", "relax"] },
+        "taskId": { "type": "string", "maxLength": 64 },
+        "note": { "type": "string", "maxLength": 300 },
+        "startMs": { "type": "number" },
+        "mode": { "type": "string", "enum": ["focus50", "relax10", "stopwatch"] },
+        "targetSec": { "type": "number" },
+        "pausedAtMs": { "type": "number" },
+        "accumulatedPausedMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "track", "taskId", "note", "startMs", "mode", "targetSec", "pausedAtMs", "accumulatedPausedMs", "createdAt", "updatedAt"]
+    },
+    "WeekBudget": {
+      "title": "WeekBudget",
+      "description": "Custom weekly hour overrides for a specific Saturday-start week.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekStart": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "quant": { "type": "number" },
+        "uni": { "type": "number" },
+        "scf": { "type": "number" },
+        "res": { "type": "number" },
+        "ai": { "type": "number" },
+        "career": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "weekStart", "quant", "uni", "scf", "res", "ai", "career", "createdAt", "updatedAt"]
+    },
+    "WeekReview": {
+      "title": "WeekReview",
+      "description": "Weekly reflection and advisor/strategy notes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekStart": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "done": { "type": "string", "maxLength": 4000 },
+        "slipped": { "type": "string", "maxLength": 4000 },
+        "mistakes": { "type": "string", "maxLength": 4000 },
+        "recs": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "weekStart", "done", "slipped", "mistakes", "recs", "createdAt", "updatedAt"]
+    },
+    "CustomTask": {
+      "title": "CustomTask",
+      "description": "User-created custom task added to the front of a track queue.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "hours": { "type": "number" },
+        "track": { "type": "string", "enum": ["quant", "scf", "res", "ai", "career"] },
+        "groupName": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "hours", "track", "groupName", "createdAt", "updatedAt"]
+    },
+    "TaskSlice": {
+      "title": "TaskSlice",
+      "description": "User-defined weekly hour allocation splitting a task across specific weeks.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weeks": {
+          "type": "object",
+          "description": "Map of week numbers (as string keys) to allocated hours."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "taskId", "weeks", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserLedger" },
+      "description": "User root ledger settings, tag map, and task completion ticks."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSession" },
+      "description": "Individual focus and relaxing sessions logged via Pomodoro, timer, manual entry, or Focusmeter import."
+    },
+    "/users/{userId}/timers/{timerId}": {
+      "schema": { "$ref": "#/entities/ActiveTimer" },
+      "description": "Live Pomodoro/relax timer state synced between Android and Windows."
+    },
+    "/users/{userId}/budgets/{weekStart}": {
+      "schema": { "$ref": "#/entities/WeekBudget" },
+      "description": "Per-week custom track hour overrides."
+    },
+    "/users/{userId}/reviews/{weekStart}": {
+      "schema": { "$ref": "#/entities/WeekReview" },
+      "description": "Weekly reflection journal and strategy notes."
+    },
+    "/users/{userId}/customTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CustomTask" },
+      "description": "User-added custom tasks."
+    },
+    "/users/{userId}/taskSlices/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskSlice" },
+      "description": "Custom weekly hour slices splitting a task across different weeks."
+    }
+  }
+}

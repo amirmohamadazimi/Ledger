@@ -1,0 +1,355 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMonthId(m) {
+      return m is string && m.size() == 7 && m.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidDateId(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidTrack(t) {
+      return t is string && t.size() <= 16 && t in ['quant', 'uni', 'scf', 'res', 'ai', 'career', 'other', 'relax'];
+    }
+
+    function isValidSessionTrack(t) {
+      return t is string && t.size() <= 16 && t in ['quant', 'uni', 'scf', 'res', 'ai', 'career', 'other', 'relax', ''];
+    }
+
+    function isValidTaskTrack(t) {
+      return t is string && t.size() <= 16 && t in ['quant', 'scf', 'res', 'ai', 'career'];
+    }
+
+    // Validation Blueprints
+    function isValidUserLedger(data, userId) {
+      return data.keys().hasAll(['ownerId', 'weeklyHours', 'tagMap', 'doneTasks', 'priorHours', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'weeklyHours', 'tagMap', 'doneTasks', 'priorHours', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.weeklyHours is number && data.weeklyHours >= 1 && data.weeklyHours <= 80
+        && data.tagMap is map && data.tagMap.size() <= 100
+        && data.doneTasks is map && data.doneTasks.size() <= 500
+        && data.priorHours is map && data.priorHours.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'key', 'month', 'startEpoch', 'endEpoch', 'tzOffsetMin',
+          'type', 'tag', 'track', 'taskId', 'focusSec', 'pausedSec', 'targetSec',
+          'done', 'stopped', 'note', 'source', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'key', 'month', 'startEpoch', 'endEpoch', 'tzOffsetMin',
+          'type', 'tag', 'track', 'taskId', 'focusSec', 'pausedSec', 'targetSec',
+          'done', 'stopped', 'note', 'source', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 64 && data.key.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidMonthId(data.month)
+        && data.startEpoch is number && data.startEpoch >= 946684800 && data.startEpoch <= 4102444800
+        && data.endEpoch is number && data.endEpoch >= data.startEpoch && data.endEpoch <= 4102444800
+        && data.tzOffsetMin is number && data.tzOffsetMin >= -720 && data.tzOffsetMin <= 840
+        && data.type is string && data.type.size() <= 8 && data.type in ['work', 'rest']
+        && data.tag is string && data.tag.size() <= 80
+        && isValidSessionTrack(data.track)
+        && data.taskId is string && data.taskId.size() <= 64
+        && data.focusSec is number && data.focusSec >= 0 && data.focusSec <= 86400
+        && data.pausedSec is number && data.pausedSec >= 0 && data.pausedSec <= 86400
+        && data.targetSec is number && data.targetSec >= 0 && data.targetSec <= 86400
+        && data.done is bool
+        && data.stopped is bool
+        && data.note is string && data.note.size() <= 300
+        && data.source is string && data.source.size() <= 16 && data.source in ['typed', 'timer', 'pomodoro', 'focusmeter', 'seed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActiveTimer(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'track', 'taskId', 'note', 'startMs',
+          'mode', 'targetSec', 'pausedAtMs', 'accumulatedPausedMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'track', 'taskId', 'note', 'startMs',
+          'mode', 'targetSec', 'pausedAtMs', 'accumulatedPausedMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && isValidTrack(data.track)
+        && data.taskId is string && data.taskId.size() <= 64
+        && data.note is string && data.note.size() <= 300
+        && data.startMs is number && data.startMs > 946684800000 && data.startMs <= 4102444800000
+        && data.mode is string && data.mode.size() <= 16 && data.mode in ['focus50', 'relax10', 'stopwatch']
+        && data.targetSec is number && data.targetSec >= 0 && data.targetSec <= 86400
+        && data.pausedAtMs is number && data.pausedAtMs >= 0 && data.pausedAtMs <= 4102444800000
+        && data.accumulatedPausedMs is number && data.accumulatedPausedMs >= 0 && data.accumulatedPausedMs <= 86400000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeekBudget(data, userId, weekStart) {
+      return data.keys().hasAll(['ownerId', 'weekStart', 'quant', 'uni', 'scf', 'res', 'ai', 'career', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'weekStart', 'quant', 'uni', 'scf', 'res', 'ai', 'career', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && isValidDateId(data.weekStart) && data.weekStart == weekStart
+        && data.quant is number && data.quant >= 0 && data.quant <= 80
+        && data.uni is number && data.uni >= 0 && data.uni <= 80
+        && data.scf is number && data.scf >= 0 && data.scf <= 80
+        && data.res is number && data.res >= 0 && data.res <= 80
+        && data.ai is number && data.ai >= 0 && data.ai <= 80
+        && data.career is number && data.career >= 0 && data.career <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeekReview(data, userId, weekStart) {
+      return data.keys().hasAll(['ownerId', 'weekStart', 'done', 'slipped', 'mistakes', 'recs', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'weekStart', 'done', 'slipped', 'mistakes', 'recs', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && isValidDateId(data.weekStart) && data.weekStart == weekStart
+        && data.done is string && data.done.size() <= 4000
+        && data.slipped is string && data.slipped.size() <= 4000
+        && data.mistakes is string && data.mistakes.size() <= 4000
+        && data.recs is string && data.recs.size() <= 4000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomTask(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'hours', 'track', 'groupName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'hours', 'track', 'groupName', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.hours is number && data.hours > 0 && data.hours <= 500
+        && isValidTaskTrack(data.track)
+        && data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTaskSlice(data, userId, taskId) {
+      return data.keys().hasAll(['ownerId', 'taskId', 'weeks', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'taskId', 'weeks', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 64 && data.taskId == taskId && data.taskId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.weeks is map && data.weeks.size() <= 52
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Root user ledger document
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserLedger(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserLedger(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['weeklyHours', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['tagMap', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['doneTasks', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['priorHours', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['weeklyHours', 'tagMap', 'doneTasks', 'priorHours', 'updatedAt'])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Focus & Relax sessions subcollection
+      match /sessions/{sessionId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidFocusSession(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidFocusSession(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['track', 'taskId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['track', 'taskId', 'note', 'updatedAt'])
+          )
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && parentUserExists(userId);
+      }
+
+      // Live active timer subcollection
+      match /timers/{timerId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(timerId) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(timerId)
+          && timerId == 'current'
+          && isValidActiveTimer(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(timerId)
+          && timerId == 'current'
+          && isValidActiveTimer(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['pausedAtMs', 'accumulatedPausedMs', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['track', 'taskId', 'note', 'startMs', 'mode', 'targetSec', 'pausedAtMs', 'accumulatedPausedMs', 'updatedAt'])
+          )
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(timerId) && parentUserExists(userId);
+      }
+
+      // Weekly budgets subcollection
+      match /budgets/{weekStart} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateId(weekStart) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateId(weekStart)
+          && isValidWeekBudget(incoming(), userId, weekStart)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateId(weekStart)
+          && isValidWeekBudget(incoming(), userId, weekStart)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['quant', 'uni', 'scf', 'res', 'ai', 'career', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateId(weekStart) && parentUserExists(userId);
+      }
+
+      // Weekly reviews subcollection
+      match /reviews/{weekStart} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateId(weekStart) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateId(weekStart)
+          && isValidWeekReview(incoming(), userId, weekStart)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateId(weekStart)
+          && isValidWeekReview(incoming(), userId, weekStart)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['done', 'slipped', 'mistakes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['recs', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['done', 'slipped', 'mistakes', 'recs', 'updatedAt'])
+          )
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateId(weekStart) && parentUserExists(userId);
+      }
+
+      // Custom tasks subcollection
+      match /customTasks/{taskId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidCustomTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidCustomTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'hours', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId) && parentUserExists(userId);
+      }
+
+      // Cross-week task hour slices subcollection
+      match /taskSlices/{taskId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidTaskSlice(incoming(), userId, taskId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidTaskSlice(incoming(), userId, taskId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().taskId == existing().taskId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['weeks', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId) && parentUserExists(userId);
+      }
+    }
+  }
+}
