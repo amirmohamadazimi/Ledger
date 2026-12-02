@@ -199,6 +199,31 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "taskId", "weeks", "createdAt", "updatedAt"]
+    },
+    "WeekDayPlan": {
+      "title": "WeekDayPlan",
+      "description": "User-defined day-of-week task assignments for restructuring a Saturday-start week via drag-and-drop.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekStart": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "assignments": {
+          "type": "object",
+          "description": "Map of task IDs to assigned YYYY-MM-DD day strings within that week."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "weekStart", "assignments", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -229,6 +254,10 @@
     "/users/{userId}/taskSlices/{taskId}": {
       "schema": { "$ref": "#/entities/TaskSlice" },
       "description": "Custom weekly hour slices splitting a task across different weeks."
+    },
+    "/users/{userId}/weekPlans/{weekStart}": {
+      "schema": { "$ref": "#/entities/WeekDayPlan" },
+      "description": "Per-week day-of-week task placements from the Week Controller."
     }
   }
 }

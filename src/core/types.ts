@@ -98,6 +98,12 @@ export type WeekBudgetOverride = Record<PlanTrackId, number>;
 /** Maps taskId -> { [weekNo]: allocatedHours } for cross-week task slicing */
 export type TaskSlicesMap = Record<string, Record<number, number>>;
 
+/** Maps taskId -> YYYY-MM-DD day inside a Saturday-start week */
+export type WeekDayAssignments = Record<string, string>;
+
+/** Maps weekStart (Saturday YYYY-MM-DD) -> taskId-to-day assignments */
+export type WeekDayPlansMap = Record<string, WeekDayAssignments>;
+
 export interface WeekReviewEntry {
   week: string; // YYYY-MM-DD (Saturday)
   done: string;
@@ -125,6 +131,7 @@ export interface LedgerState {
   reviews: Record<string, WeekReviewEntry>; // keyed by Saturday YYYY-MM-DD
   custom: TaskDef[];
   taskSlices: TaskSlicesMap;
+  weekPlans: WeekDayPlansMap;
   timer: ActiveTimer | null;
 }
 

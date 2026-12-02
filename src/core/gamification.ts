@@ -9,6 +9,7 @@ import type {
   TaskDef,
   TaskSlicesMap,
   WeekBudgetOverride,
+  WeekDayAssignments,
 } from './types';
 import { BASE_DONE, PLAN_TRACKS, TR } from './programData';
 import { addDays, curWeek, fh, hm2h, hrs, sumObj, today, weekNo } from './dates';
@@ -194,12 +195,24 @@ export function computeLocalRecommendations(params: {
   settings: LedgerSettings;
   budgets: Record<string, WeekBudgetOverride>;
   custom: TaskDef[];
+  weekDayAssignments?: WeekDayAssignments;
 }): {
   windowSummary: string;
   suggestRelax: boolean;
   recommendations: RecommendedTask[];
 } {
-  const { day, hourNow, idx, schedule, doneMap, priorMap, settings, budgets, custom } = params;
+  const {
+    day,
+    hourNow,
+    idx,
+    schedule,
+    doneMap,
+    priorMap,
+    settings,
+    budgets,
+    custom,
+    weekDayAssignments,
+  } = params;
   const w = Math.max(1, curWeek(day));
   const cls = classesOn(day);
   const tgt = dayTargetOf(day, settings, budgets);
@@ -259,12 +272,18 @@ export function computeLocalRecommendations(params: {
       const orderBoost = (5 - preferredOrder.indexOf(tr)) * 1.5;
       const sliceBoost = sl.sliced ? 4 : 0;
       const customBoost = t.custom ? 2 : 0;
-      const score = td * 3 + orderBoost + sliceBoost + customBoost;
-      const reason = sl.sliced
-        ? `Sliced ${fh(sl.h)} for week ${w} · ${TR[tr].name}`
-        : td > 0.25
-          ? `${fh(td)} remaining on today's ${TR[tr].name} target`
-          : `Next in your week ${w} ${TR[tr].name} queue (${fh(rem)} left)`;
+      const pinnedToday = weekDayAssignments?.[sl.id] === day;
+      const pinnedOtherDay =
+        Boolean(weekDayAssignments?.[sl.id]) && weekDayAssignments?.[sl.id] !== day;
+      const dayPlanBoost = pinnedToday ? 12 : pinnedOtherDay ? -4 : 0;
+      const score = td * 3 + orderBoost + sliceBoost + customBoost + dayPlanBoost;
+      const reason = pinnedToday
+        ? `Planned for today in Week Controller · ${TR[tr].name}`
+        : sl.sliced
+          ? `Sliced ${fh(sl.h)} for week ${w} · ${TR[tr].name}`
+          : td > 0.25
+            ? `${fh(td)} remaining on today's ${TR[tr].name} target`
+            : `Next in your week ${w} ${TR[tr].name} queue (${fh(rem)} left)`;
       scored.push({
         task: t,
         score,
@@ -272,6 +291,24 @@ export function computeLocalRecommendations(params: {
         pomos: Math.max(1, Math.min(3, Math.ceil(Math.min(sl.h, rem) / (50 / 60)))),
       });
       if (scored.filter((x) => x.task.track === tr).length >= 2) break;
+    }
+  }
+
+  // Also include any task explicitly pinned to today in the Week Controller (including University courses)
+  if (weekDayAssignments) {
+    for (const [taskId, assignedDay] of Object.entries(weekDayAssignments)) {
+      if (assignedDay !== day || seen.has(taskId) || doneMap[taskId]) continue;
+      const t = resolveTask(taskId, custom);
+      if (!t) continue;
+      seen.add(taskId);
+      const td = trackDeficits.find((x) => x.tr === t.track)?.deficit || 0;
+      const rem = Math.max(0.5, (t.h || 1) - loggedHoursForTask(t.id, priorMap, idx.byTask));
+      scored.push({
+        task: t,
+        score: td * 3 + 18,
+        reason: `Planned for today in Week Controller · ${TR[t.track].name}`,
+        pomos: Math.max(1, Math.min(3, Math.ceil(Math.min(t.h || 1, rem) / (50 / 60)))),
+      });
     }
   }
 

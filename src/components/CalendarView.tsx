@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type {
+  ActiveTimer,
   CalendarMode,
   IndexedLedger,
   LedgerSettings,
@@ -9,6 +10,8 @@ import type {
   TaskSlicesMap,
   TrackId,
   WeekBudgetOverride,
+  WeekDayAssignments,
+  WeekDayPlansMap,
   WeekReviewEntry,
 } from '../core/types';
 import { PLAN_TRACKS, TR, TRACKS, trackColor } from '../core/programData';
@@ -53,6 +56,7 @@ import {
 } from './Charts';
 import { TaskRow } from './TaskRow';
 import { ReviewView } from './ReviewView';
+import { WeekController } from './WeekController';
 
 interface CalendarViewProps {
   mode: CalendarMode;
@@ -68,14 +72,18 @@ interface CalendarViewProps {
   reviews: Record<string, WeekReviewEntry>;
   custom: TaskDef[];
   taskSlices: TaskSlicesMap;
+  weekPlans: WeekDayPlansMap;
   onToggleDone: (id: string, done: boolean) => Promise<void>;
   onSaveTaskSlices: (taskId: string, weeks: Record<number, number>) => Promise<void>;
+  onSaveWeekPlan: (weekStartDay: string, next: WeekDayAssignments) => Promise<void>;
   onDeleteCustom: (id: string) => Promise<void>;
   onSaveWeekBudget: (weekStartDay: string, next: WeekBudgetOverride) => Promise<void>;
   onSaveReview: (
     weekStartDay: string,
     fields: { done: string; slipped: string; mistakes: string; recs: string },
   ) => Promise<void>;
+  onStartTimer?: (timer: ActiveTimer) => Promise<void>;
+  onJumpToFocus?: () => void;
   notify: (msg: string) => void;
 }
 
@@ -93,11 +101,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   reviews,
   custom,
   taskSlices,
+  weekPlans,
   onToggleDone,
   onSaveTaskSlices,
+  onSaveWeekPlan,
   onDeleteCustom,
   onSaveWeekBudget,
   onSaveReview,
+  onStartTimer,
+  onJumpToFocus,
   notify,
 }) => {
   const [editingBudgets, setEditingBudgets] = useState(false);
@@ -284,6 +296,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             />
           </section>
         </div>
+
+        <WeekController
+          week={week}
+          schedule={schedule}
+          settings={settings}
+          budgets={budgets}
+          custom={custom}
+          doneMap={doneMap}
+          idx={idx}
+          overrides={weekPlans[ws]}
+          onSaveWeekPlan={onSaveWeekPlan}
+          onToggleDone={onToggleDone}
+          onStartTimer={onStartTimer}
+          onJumpToFocus={onJumpToFocus}
+          notify={notify}
+        />
 
         <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
           <h2 className="font-display text-base font-semibold m-0">What to work on</h2>

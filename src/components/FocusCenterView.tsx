@@ -26,6 +26,7 @@ import type {
   TimerMode,
   TrackId,
   WeekBudgetOverride,
+  WeekDayPlansMap,
 } from '../core/types';
 import { PLAN_TRACKS, TASKS, TR, TRACKS, trackColor } from '../core/programData';
 import {
@@ -68,6 +69,7 @@ interface FocusCenterViewProps {
   settings: LedgerSettings;
   budgets: Record<string, WeekBudgetOverride>;
   custom: TaskDef[];
+  weekPlans: WeekDayPlansMap;
   timer: ActiveTimer | null;
   gamification: GamificationSummary;
   onAddSession: (sess: ReturnType<typeof createSessionFromInput>) => Promise<void>;
@@ -98,6 +100,7 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
   settings,
   budgets,
   custom,
+  weekPlans,
   timer,
   gamification,
   onAddSession,
@@ -196,8 +199,9 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
         settings,
         budgets,
         custom,
+        weekDayAssignments: weekPlans[ws],
       }),
-    [day, currentHour, idx, schedule, doneMap, priorMap, settings, budgets, custom],
+    [day, currentHour, idx, schedule, doneMap, priorMap, settings, budgets, custom, weekPlans, ws],
   );
 
   const activeRecs = geminiRecs && geminiRecs.recommendations.length > 0 ? geminiRecs : localRecs;

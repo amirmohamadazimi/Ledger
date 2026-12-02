@@ -363,7 +363,11 @@ export default function App() {
 
         <main
           className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:pb-12 ${
-            view === 'focus' ? 'max-w-3xl' : 'max-w-5xl'
+            view === 'focus'
+              ? 'max-w-3xl'
+              : view === 'calendar' && calendarMode === 'week'
+                ? 'max-w-7xl'
+                : 'max-w-5xl'
           }`}
         >
           {/* Contextual Date/Week/Month Stepper */}
@@ -424,6 +428,7 @@ export default function App() {
               settings={store.state.settings}
               budgets={store.state.budgets}
               custom={store.state.custom}
+              weekPlans={store.state.weekPlans}
               timer={store.state.timer}
               gamification={store.gamification}
               onAddSession={store.addSession}
@@ -448,6 +453,7 @@ export default function App() {
               settings={store.state.settings}
               budgets={store.state.budgets}
               custom={store.state.custom}
+              weekPlans={store.state.weekPlans}
               gamification={store.gamification}
               onAddCustomTask={store.addCustomTask}
               onToggleDone={store.toggleTaskDone}
@@ -473,11 +479,15 @@ export default function App() {
               reviews={store.state.reviews}
               custom={store.state.custom}
               taskSlices={store.state.taskSlices}
+              weekPlans={store.state.weekPlans}
               onToggleDone={store.toggleTaskDone}
               onSaveTaskSlices={store.saveTaskSlices}
+              onSaveWeekPlan={store.saveWeekPlan}
               onDeleteCustom={store.deleteCustomTask}
               onSaveWeekBudget={store.saveWeekBudget}
               onSaveReview={store.saveWeekReview}
+              onStartTimer={store.startTimer}
+              onJumpToFocus={() => setView('focus')}
               notify={notify}
             />
           )}

@@ -175,6 +175,16 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidWeekDayPlan(data, userId, weekStart) {
+      return data.keys().hasAll(['ownerId', 'weekStart', 'assignments', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'weekStart', 'assignments', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && isValidDateId(data.weekStart) && data.weekStart == weekStart
+        && data.assignments is map && data.assignments.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Root user ledger document
     match /users/{userId} {
       allow get: if isVerifiedOwner(userId) && isValidId(userId);
@@ -349,6 +359,30 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['weeks', 'updatedAt'])
           && parentUserExists(userId);
         allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId) && parentUserExists(userId);
+      }
+
+      // Per-week day-of-week task restructuring plans (Week Controller)
+      match /weekPlans/{weekStart} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateId(weekStart) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateId(weekStart)
+          && isValidWeekDayPlan(incoming(), userId, weekStart)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateId(weekStart)
+          && isValidWeekDayPlan(incoming(), userId, weekStart)
+          && incoming().ownerId == existing().ownerId
+          && incoming().weekStart == existing().weekStart
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['assignments', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateId(weekStart) && parentUserExists(userId);
       }
     }
   }

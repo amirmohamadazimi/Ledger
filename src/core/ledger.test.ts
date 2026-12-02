@@ -18,6 +18,7 @@ import {
   uniPlanOf,
 } from './scheduler';
 import { computeGamification, computeLocalRecommendations } from './gamification';
+import { buildGeminiContextSnapshot, buildWeekDayBoard, moveTaskToDay } from './weekBoard';
 
 test('date math and Saturday-start week alignment', () => {
   assert.equal(dowOf(START), 6); // Saturday 2026-10-03
@@ -245,3 +246,132 @@ test('local time-of-day recommendations return top tasks and suggest relax after
   assert.equal(recs.suggestRelax, true);
   assert.ok(recs.windowSummary.length > 0);
 });
+
+test('Week Controller board builds 7 Saturday-to-Friday columns and respects task moves', () => {
+  const emptyIdx = reindexSessions({}, {});
+  const baseDoneMap = Object.fromEntries(BASE_DONE.map((id) => [id, 1]));
+  const sched = makeSchedule({
+    fromW: 1,
+    done: baseDoneMap,
+    prior: BASE_PRIOR,
+    idx: emptyIdx,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    live: true,
+  });
+
+  const board = buildWeekDayBoard({
+    week: 1,
+    schedule: sched,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: baseDoneMap,
+    idx: emptyIdx,
+    refToday: START,
+  });
+
+  assert.equal(board.length, 7);
+  assert.equal(board[0].dow, 'Sat');
+  assert.equal(board[6].dow, 'Fri');
+  assert.equal(board[0].isToday, true);
+
+  const allTasks = board.flatMap((c) => c.tasks);
+  assert.ok(allTasks.length >= 2, 'Expected multiple tasks scheduled in week 1');
+
+  const firstTask = allTasks[0];
+  const validDays = board.map((c) => c.day);
+  const friday = validDays[6];
+
+  // Moving to an invalid day outside the week is safely ignored
+  const ignored = moveTaskToDay({}, firstTask.id, '2099-01-01', validDays);
+  assert.equal(ignored[firstTask.id], undefined);
+
+  // Moving to Friday places the task in Friday's column with moved=true
+  const movedOverrides = moveTaskToDay({}, firstTask.id, friday, validDays);
+  assert.equal(movedOverrides[firstTask.id], friday);
+
+  const updatedBoard = buildWeekDayBoard({
+    week: 1,
+    schedule: sched,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: baseDoneMap,
+    idx: emptyIdx,
+    overrides: movedOverrides,
+    refToday: START,
+  });
+
+  const placedOnFri = updatedBoard[6].tasks.find((t) => t.id === firstTask.id);
+  assert.ok(placedOnFri, 'Moved task should appear in Friday column');
+  assert.equal(placedOnFri.moved, true);
+  assert.ok(updatedBoard[6].plannedTaskHours >= firstTask.hours);
+});
+
+test('Week Controller today placement boosts task to #1 in Focus recommendations and exports Gemini briefing', () => {
+  const emptyIdx = reindexSessions({}, {});
+  const baseDoneMap = Object.fromEntries(BASE_DONE.map((id) => [id, 1]));
+  const sched = makeSchedule({
+    fromW: 9,
+    done: baseDoneMap,
+    prior: BASE_PRIOR,
+    idx: emptyIdx,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    live: true,
+  });
+
+  const w9Tasks = [
+    ...(sched.plan[9]?.career || []),
+    ...(sched.plan[9]?.res || []),
+    ...(sched.plan[9]?.scf || []),
+    ...(sched.plan[9]?.quant || []),
+  ];
+  assert.ok(w9Tasks.length >= 1, 'Expected scheduled tasks in week 9');
+  const pinnedTask = w9Tasks[0];
+  const targetDay = '2026-12-01';
+
+  const recs = computeLocalRecommendations({
+    day: targetDay,
+    hourNow: 10,
+    idx: emptyIdx,
+    schedule: sched,
+    doneMap: baseDoneMap,
+    priorMap: BASE_PRIOR,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    weekDayAssignments: { [pinnedTask.id]: targetDay },
+  });
+
+  assert.equal(recs.recommendations[0].taskId, pinnedTask.id);
+  assert.ok(recs.recommendations[0].reason.includes('Week Controller'));
+
+  const gam = computeGamification({
+    idx: emptyIdx,
+    doneMap: baseDoneMap,
+    taskSlices: {},
+    refDay: targetDay,
+  });
+
+  const briefing = buildGeminiContextSnapshot({
+    week: 9,
+    schedule: sched,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: baseDoneMap,
+    idx: emptyIdx,
+    gamification: gam,
+    overrides: { [pinnedTask.id]: targetDay },
+  });
+
+  assert.ok(briefing.includes('# Program Ledger — Week 9 Briefing'));
+  assert.ok(briefing.includes('## Week Controller (Day-by-Day Plan)'));
+  assert.ok(briefing.includes('## Track Pace'));
+  assert.ok(briefing.includes('[moved]'));
+});
+

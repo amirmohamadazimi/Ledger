@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  Copy,
   ExternalLink,
   ListTodo,
   Play,
@@ -27,6 +28,7 @@ import type {
   TaskDef,
   TrackId,
   WeekBudgetOverride,
+  WeekDayPlansMap,
 } from '../core/types';
 import { MILES, PLAN_TRACKS, QUEUE_TRACKS, TR, trackColor } from '../core/programData';
 import { addDays, curWeek, fh, hrs, sumObj, today, weekStart } from '../core/dates';
@@ -38,6 +40,7 @@ import {
   relaxSecInRange,
   resolveTask,
 } from '../core/scheduler';
+import { buildGeminiContextSnapshot } from '../core/weekBoard';
 import { fetchGeminiAnalysis, fetchGeminiManage } from '../services/geminiApi';
 import {
   createGoogleTask,
@@ -61,6 +64,7 @@ interface CoachViewProps {
   settings: LedgerSettings;
   budgets: Record<string, WeekBudgetOverride>;
   custom: TaskDef[];
+  weekPlans: WeekDayPlansMap;
   gamification: GamificationSummary;
   onAddCustomTask: (track: QueueTrackId, title: string, hours: number) => Promise<TaskDef>;
   onToggleDone: (id: string, done: boolean) => Promise<void>;
@@ -96,6 +100,7 @@ export const CoachView: React.FC<CoachViewProps> = ({
   settings,
   budgets,
   custom,
+  weekPlans,
   gamification,
   onAddCustomTask,
   onToggleDone,
@@ -108,6 +113,7 @@ export const CoachView: React.FC<CoachViewProps> = ({
   const [analysis, setAnalysis] = useState<GeminiAnalysisResponse | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisErr, setAnalysisErr] = useState('');
+  const [copiedBriefing, setCopiedBriefing] = useState(false);
 
   // Gemini Natural-Language Task Manager state
   const [prompt, setPrompt] = useState('');
@@ -235,6 +241,29 @@ export const CoachView: React.FC<CoachViewProps> = ({
       notify(msg);
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  const handleCopyForGemini = async () => {
+    const ws = weekStart(cw);
+    const snapshot = buildGeminiContextSnapshot({
+      week: cw,
+      schedule,
+      settings,
+      budgets,
+      custom,
+      doneMap,
+      idx,
+      gamification,
+      overrides: weekPlans[ws],
+    });
+    try {
+      await navigator.clipboard.writeText(snapshot);
+      setCopiedBriefing(true);
+      notify(`Copied Week ${cw} briefing — paste into gemini.google.com or a Gem.`);
+      window.setTimeout(() => setCopiedBriefing(false), 2500);
+    } catch {
+      notify('Could not access clipboard. Check browser clipboard permissions.');
     }
   };
 
@@ -477,15 +506,29 @@ export const CoachView: React.FC<CoachViewProps> = ({
               Gemini reviews your week {cw} focus balance, relaxing recovery breaks, peak hours, and milestone drift.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleAnalyzeStudy}
-            disabled={analyzing}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold hover:opacity-95 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? 'animate-spin' : ''}`} aria-hidden="true" />
-            {analyzing ? 'Analyzing…' : analysis ? 'Re-analyze week' : 'Analyze my study hours'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleCopyForGemini}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] text-xs font-semibold hover:border-[var(--accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {copiedBriefing ? (
+                <Check className="w-3.5 h-3.5 text-[var(--good)]" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              {copiedBriefing ? 'Copied briefing' : 'Copy for Gemini'}
+            </button>
+            <button
+              type="button"
+              onClick={handleAnalyzeStudy}
+              disabled={analyzing}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold hover:opacity-95 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {analyzing ? 'Analyzing…' : analysis ? 'Re-analyze week' : 'Analyze my study hours'}
+            </button>
+          </div>
         </div>
 
         {analysisErr && (

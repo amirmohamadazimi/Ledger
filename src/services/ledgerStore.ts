@@ -37,6 +37,8 @@ import type {
   TimerMode,
   TrackId,
   WeekBudgetOverride,
+  WeekDayAssignments,
+  WeekDayPlansMap,
   WeekReviewEntry,
 } from '../core/types';
 import { BASE_WEEKLY, baseProgress, PLAN_TRACKS } from '../core/programData';
@@ -56,6 +58,7 @@ function createInitialLocalState(): LedgerState {
     reviews: {},
     custom: [],
     taskSlices: {},
+    weekPlans: {},
     timer: null,
   };
 }
@@ -102,6 +105,7 @@ function loadLocalState(): LedgerState {
       reviews: parsed.reviews || {},
       custom: Array.isArray(parsed.custom) ? parsed.custom : [],
       taskSlices: parsed.taskSlices && typeof parsed.taskSlices === 'object' ? parsed.taskSlices : {},
+      weekPlans: parsed.weekPlans && typeof parsed.weekPlans === 'object' ? parsed.weekPlans : {},
       timer: normalizeTimer(parsed.timer),
     };
   } catch {
@@ -416,6 +420,39 @@ export function useLedgerStore(notify: (msg: string) => void) {
             (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/taskSlices`),
           ),
         );
+
+        // 8. Week Controller day-of-week task plans
+        const planQ = query(
+          collection(db, 'users', uid, 'weekPlans'),
+          where('ownerId', '==', uid),
+        );
+        unsubs.push(
+          onSnapshot(
+            planQ,
+            (snap) => {
+              const next: WeekDayPlansMap = {};
+              snap.docs.forEach((d) => {
+                const x = d.data();
+                const raw = (x.assignments || {}) as Record<string, unknown>;
+                const clean: WeekDayAssignments = {};
+                Object.entries(raw).forEach(([tid, dayVal]) => {
+                  if (
+                    /^[a-zA-Z0-9_-]{1,64}$/.test(tid) &&
+                    typeof dayVal === 'string' &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(dayVal)
+                  ) {
+                    clean[tid] = dayVal;
+                  }
+                });
+                if (Object.keys(clean).length > 0) {
+                  next[d.id] = clean;
+                }
+              });
+              setState((prev) => ({ ...prev, weekPlans: next }));
+            },
+            (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/weekPlans`),
+          ),
+        );
       } catch {
         setSyncing(false);
       }
@@ -701,6 +738,62 @@ export function useLedgerStore(notify: (msg: string) => void) {
       }
     },
     [state.taskSlices, user, ensureUserDoc],
+  );
+
+  const saveWeekPlan = useCallback(
+    async (weekStartDay: string, assignments: WeekDayAssignments) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStartDay)) return;
+      const clean: WeekDayAssignments = {};
+      let count = 0;
+      for (const [tid, dayVal] of Object.entries(assignments || {})) {
+        if (count >= 100) break;
+        if (
+          /^[a-zA-Z0-9_-]{1,64}$/.test(tid) &&
+          typeof dayVal === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(dayVal)
+        ) {
+          clean[tid] = dayVal;
+          count++;
+        }
+      }
+
+      const hasAny = count > 0;
+      const existed = Boolean(state.weekPlans[weekStartDay]);
+
+      setState((prev) => {
+        const next = { ...prev.weekPlans };
+        if (hasAny) next[weekStartDay] = clean;
+        else delete next[weekStartDay];
+        return { ...prev, weekPlans: next };
+      });
+
+      if (user && user.emailVerified) {
+        const path = `users/${user.uid}/weekPlans/${weekStartDay}`;
+        try {
+          await ensureUserDoc(user.uid);
+          const ref = doc(db, 'users', user.uid, 'weekPlans', weekStartDay);
+          if (!hasAny) {
+            if (existed) await deleteDoc(ref);
+          } else if (existed) {
+            await updateDoc(ref, {
+              assignments: clean,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            await setDoc(ref, {
+              ownerId: user.uid,
+              weekStart: weekStartDay,
+              assignments: clean,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, path);
+        }
+      }
+    },
+    [state.weekPlans, user, ensureUserDoc],
   );
 
   const setWeeklyHours = useCallback(
@@ -1012,6 +1105,7 @@ export function useLedgerStore(notify: (msg: string) => void) {
         reviews: backup.reviews || state.reviews,
         custom: Array.isArray(backup.custom) ? backup.custom : state.custom,
         taskSlices: backup.taskSlices || state.taskSlices,
+        weekPlans: backup.weekPlans || state.weekPlans,
         timer: null,
       };
       setState(merged);
@@ -1061,6 +1155,7 @@ export function useLedgerStore(notify: (msg: string) => void) {
     importSessions,
     toggleTaskDone,
     saveTaskSlices,
+    saveWeekPlan,
     setWeeklyHours,
     setTagMapping,
     saveWeekBudget,
