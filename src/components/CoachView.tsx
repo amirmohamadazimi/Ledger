@@ -570,9 +570,9 @@ export const CoachView: React.FC<CoachViewProps> = ({
 
             <div className="flex flex-wrap gap-1.5">
               {[
+                `Define 3 Quant practice tasks for W${cw} and W${cw + 1}`,
                 `Add a 2h Quant review task split across W${cw} and W${cw + 1}`,
                 'Start a 50m Pomodoro on my top open Quant task',
-                'Suggest a 1.5h SCF practice task for this week',
               ].map((suggestion) => (
                 <button
                   key={suggestion}
@@ -595,7 +595,34 @@ export const CoachView: React.FC<CoachViewProps> = ({
 
           {manageRes && (
             <div className="mt-4 pt-4 border-t border-[var(--line)] space-y-3">
-              <p className="text-sm text-[var(--ink)] m-0 leading-relaxed">{manageRes.reply}</p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="text-sm text-[var(--ink)] m-0 leading-relaxed flex-1 min-w-0">
+                  {manageRes.reply}
+                </p>
+                {manageRes.actions.filter(
+                  (a, idx) =>
+                    !appliedActions[idx] &&
+                    (a.type === 'add_task' || a.type === 'slice_task' || a.type === 'toggle_done'),
+                ).length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      for (let idx = 0; idx < manageRes.actions.length; idx++) {
+                        const a = manageRes.actions[idx];
+                        if (
+                          !appliedActions[idx] &&
+                          (a.type === 'add_task' || a.type === 'slice_task' || a.type === 'toggle_done')
+                        ) {
+                          await handleApplyAction(a, idx);
+                        }
+                      }
+                    }}
+                    className="min-h-[32px] px-3 rounded-md bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Apply all to Ledger
+                  </button>
+                )}
+              </div>
 
               {manageRes.actions.length > 0 && (
                 <ul className="list-none m-0 p-0 space-y-2">

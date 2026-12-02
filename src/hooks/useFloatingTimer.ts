@@ -7,9 +7,27 @@ interface DocumentPiP {
   window?: Window | null;
 }
 
+interface DesktopBridge {
+  isDesktop: boolean;
+  openMiniTimer: () => void;
+  closeMiniTimer: () => void;
+  updateMiniTimer: (snapshot: {
+    displayText: string;
+    modeLabel: string;
+    taskTitle: string;
+    accentHex: string;
+    isPaused: boolean;
+    progressPct: number;
+    running: boolean;
+  }) => void;
+  onMiniAction: (cb: (action: 'toggle-pause' | 'complete' | 'relax') => void) => () => void;
+  onMiniClosed: (cb: () => void) => () => void;
+}
+
 declare global {
   interface Window {
     documentPictureInPicture?: DocumentPiP;
+    desktopBridge?: DesktopBridge;
   }
 }
 
@@ -91,10 +109,53 @@ export function useFloatingTimer({
   const callbacksRef = useRef({ onTogglePause, onComplete, onSwitchRelax });
   callbacksRef.current = { onTogglePause, onComplete, onSwitchRelax };
 
+  const isElectron = typeof window !== 'undefined' && Boolean(window.desktopBridge?.isDesktop);
+
   const supported =
     typeof window !== 'undefined' &&
-    (Boolean(window.documentPictureInPicture?.requestWindow) ||
+    (isElectron ||
+      Boolean(window.documentPictureInPicture?.requestWindow) ||
       Boolean(document.pictureInPictureEnabled));
+
+  // Sync live state with Electron main process (so closing main window pops out floating timer)
+  useEffect(() => {
+    if (!isElectron || !window.desktopBridge) return;
+    window.desktopBridge.updateMiniTimer({
+      displayText: snapshot.displayText,
+      modeLabel: snapshot.modeLabel,
+      taskTitle: snapshot.taskTitle,
+      accentHex: snapshot.accentHex,
+      isPaused: snapshot.isPaused,
+      progressPct: snapshot.progressPct,
+      running: Boolean(snapshot.timer),
+    });
+  }, [
+    isElectron,
+    snapshot.timer,
+    snapshot.displayText,
+    snapshot.modeLabel,
+    snapshot.taskTitle,
+    snapshot.accentHex,
+    snapshot.isPaused,
+    snapshot.progressPct,
+  ]);
+
+  useEffect(() => {
+    if (!isElectron || !window.desktopBridge) return;
+    const unsubAction = window.desktopBridge.onMiniAction((action) => {
+      if (action === 'toggle-pause') callbacksRef.current.onTogglePause();
+      else if (action === 'complete') callbacksRef.current.onComplete();
+      else if (action === 'relax') callbacksRef.current.onSwitchRelax();
+    });
+    const unsubClose = window.desktopBridge.onMiniClosed(() => {
+      setIsFloating(false);
+      setFloatMode(null);
+    });
+    return () => {
+      unsubAction();
+      unsubClose();
+    };
+  }, [isElectron]);
 
   // Sync live countdown to browser tab / PWA window title
   useEffect(() => {
@@ -156,6 +217,9 @@ export function useFloatingTimer({
   }, [floatMode, snapshot, drawCanvasFrame]);
 
   const closeFloating = useCallback(() => {
+    if (isElectron && window.desktopBridge) {
+      window.desktopBridge.closeMiniTimer();
+    }
     if (pipWindowRef.current && !pipWindowRef.current.closed) {
       pipWindowRef.current.close();
     }
@@ -166,9 +230,18 @@ export function useFloatingTimer({
     }
     setIsFloating(false);
     setFloatMode(null);
-  }, []);
+  }, [isElectron]);
 
   const openFloating = useCallback(async () => {
+    // 0. Native Windows Desktop App (Electron): true always-on-top mini window that stays open even if main window is closed
+    if (isElectron && window.desktopBridge) {
+      window.desktopBridge.openMiniTimer();
+      setIsFloating(true);
+      setFloatMode('doc-pip');
+      notify('Floating timer pinned on top. You can minimize or close the main window and it stays visible.');
+      return;
+    }
+
     // 1. Best experience on Windows Chrome / Edge: Document Picture-in-Picture
     if (window.documentPictureInPicture?.requestWindow) {
       try {

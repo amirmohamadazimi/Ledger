@@ -4,8 +4,11 @@ import type {
   GeminiRecommendationResponse,
 } from '../core/types';
 
+const API_BASE = String(import.meta.env.VITE_API_BASE || '').trim().replace(/\/+$/, '');
+
 async function postGemini<T>(endpoint: string, payload: unknown): Promise<T> {
-  const res = await fetch(endpoint, {
+  const url = API_BASE ? `${API_BASE}${endpoint}` : endpoint;
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

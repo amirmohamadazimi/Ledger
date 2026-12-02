@@ -61,6 +61,26 @@ async function startServer() {
   const httpServer = http.createServer(app);
   app.use(express.json({ limit: '256kb' }));
 
+  // Allow native Electron (.exe), Capacitor (.apk), and GitHub Pages origins to call /api/* securely
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (
+      origin &&
+      (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+        origin === 'capacitor://localhost' ||
+        /^https:\/\/[a-z0-9-]+\.github\.io$/i.test(origin))
+    ) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      if (req.method === 'OPTIONS') {
+        return res.sendStatus(204);
+      }
+    }
+    return next();
+  });
+
   // 1. Time-of-day top task recommendations for the simple Focus Center
   app.post('/api/gemini/recommend', async (req, res) => {
     try {
@@ -231,10 +251,11 @@ async function startServer() {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
             'You are the Task & Study Manager inside Program Ledger. ' +
-            'The user may ask you to analyze their hours, add custom tasks, complete existing tasks, slice a task\'s hours across specific week numbers (e.g. weeks 9, 10, 11), start a 50/10 Pomodoro, or draft a Google Task. ' +
+            'The user may ask you to define new tasks (single or a multi-task study breakdown), analyze their hours, complete existing tasks, slice a task\'s hours across specific week numbers (e.g. weeks 9, 10, 11), start a 50/10 Pomodoro, or draft a Google Task. ' +
             'Valid queue tracks for add_task are ONLY: quant, scf, res, ai, career. ' +
-            'When slicing a task, provide taskId from context.openTasks (or use title match) and an array of { week, hours } pairs where hours > 0. ' +
-            'Only include actions the user actually requested or clearly asked you to propose. Keep reply concise (2-4 sentences).',
+            'When defining tasks, break larger topics into clear, actionable add_task items with realistic hour estimates (0.5h–6h each) and optional { week, hours } slices when helpful. ' +
+            'When slicing an existing task, provide taskId from context.openTasks and an array of { week, hours } pairs where hours > 0. ' +
+            'Only include actions the user requested or clearly asked you to propose. Keep reply concise (2-4 sentences).',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,

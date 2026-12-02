@@ -6,7 +6,9 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const isGhPages = process.env.GITHUB_PAGES === 'true';
   return {
+    base: isGhPages ? './' : '/',
     plugins: [
       react(),
       tailwindcss(),
@@ -14,7 +16,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/',
+          id: isGhPages ? './' : '/',
           name: 'Program Ledger',
           short_name: 'Ledger',
           description: 'Cross-platform study, focus, and 52-week roadmap ledger synced across Android and Windows.',
@@ -22,23 +24,23 @@ export default defineConfig(() => {
           background_color: '#EDF0F2',
           display: 'standalone',
           orientation: 'any',
-          start_url: '/',
-          scope: '/',
+          start_url: isGhPages ? './' : '/',
+          scope: isGhPages ? './' : '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: isGhPages ? 'pwa-192x192.png' : '/pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: isGhPages ? 'pwa-512x512.png' : '/pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: isGhPages ? 'pwa-maskable-512x512.png' : '/pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Program Ledger Timer</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: #0c0f14;
+        color: #edf1f5;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        overflow: hidden;
+        user-select: none;
+        border: 1px solid #242c38;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      .bar-wrap { height: 4px; width: 100%; background: #1c2430; }
+      .bar { height: 100%; width: 0%; background: #2557d6; transition: width 0.3s linear; }
+      .body {
+        flex: 1;
+        padding: 10px 14px 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        -webkit-app-region: drag;
+      }
+      .mode { font-size: 12px; font-weight: 600; color: #6894ff; }
+      .top-actions { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+      .icon-btn {
+        border: none;
+        background: transparent;
+        color: #8b97a6;
+        font-size: 11px;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+      .icon-btn:hover { background: #1b2330; color: #edf1f5; }
+      .clock {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 40px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1;
+        margin: 2px 0;
+        -webkit-app-region: drag;
+      }
+      .task {
+        font-size: 12px;
+        color: #9aa6b5;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 8px;
+      }
+      .btns { display: flex; gap: 6px; }
+      .btn {
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 6px;
+        border: 1px solid #2a3342;
+        background: #151c26;
+        color: #edf1f5;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .btn:hover { border-color: #6894ff; }
+      .btn-primary {
+        flex: 1;
+        border: none;
+        background: #6894ff;
+        color: #0c0f14;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar-wrap"><div id="bar" class="bar"></div></div>
+    <div class="body">
+      <div class="top">
+        <span id="mode" class="mode">Focus · 50m</span>
+        <div class="top-actions">
+          <button id="restoreBtn" class="icon-btn" type="button" title="Open main window">Open</button>
+          <button id="closeBtn" class="icon-btn" type="button" title="Hide floating timer">✕</button>
+        </div>
+      </div>
+      <div id="clock" class="clock">50:00</div>
+      <div id="task" class="task">Program Ledger</div>
+      <div class="btns">
+        <button id="pauseBtn" class="btn" type="button">Pause</button>
+        <button id="relaxBtn" class="btn" type="button">Relax 10m</button>
+        <button id="doneBtn" class="btn btn-primary" type="button">Finish</button>
+      </div>
+    </div>
+    <script>
+      const bar = document.getElementById('bar');
+      const mode = document.getElementById('mode');
+      const clock = document.getElementById('clock');
+      const task = document.getElementById('task');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const relaxBtn = document.getElementById('relaxBtn');
+      const doneBtn = document.getElementById('doneBtn');
+      const restoreBtn = document.getElementById('restoreBtn');
+      const closeBtn = document.getElementById('closeBtn');
+
+      if (window.desktopBridge) {
+        window.desktopBridge.onMiniSnapshot((snap) => {
+          clock.textContent = snap.displayText || '50:00';
+          mode.textContent = snap.isPaused ? snap.modeLabel + ' · Paused' : snap.modeLabel;
+          mode.style.color = snap.accentHex || '#6894ff';
+          task.textContent = snap.taskTitle || 'Program Ledger';
+          bar.style.width = (snap.progressPct || 0) + '%';
+          bar.style.background = snap.accentHex || '#6894ff';
+          pauseBtn.textContent = snap.isPaused ? 'Resume' : 'Pause';
+          relaxBtn.style.display = String(snap.modeLabel || '').includes('Relax') ? 'none' : 'inline-block';
+        });
+
+        pauseBtn.addEventListener('click', () => window.desktopBridge.sendMiniAction('toggle-pause'));
+        relaxBtn.addEventListener('click', () => window.desktopBridge.sendMiniAction('relax'));
+        doneBtn.addEventListener('click', () => window.desktopBridge.sendMiniAction('complete'));
+        restoreBtn.addEventListener('click', () => window.desktopBridge.sendMiniAction('restore'));
+        closeBtn.addEventListener('click', () => window.desktopBridge.closeMiniTimer());
+      }
+    </script>
+  </body>
+</html>
