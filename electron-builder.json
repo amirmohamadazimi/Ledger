@@ -23,7 +23,8 @@
         "arch": ["x64"]
       }
     ],
-    "icon": "public/icon.ico"
+    "icon": "public/icon.ico",
+    "signAndEditExecutable": false
   },
   "nsis": {
     "artifactName": "Program-Ledger-Setup.exe",
