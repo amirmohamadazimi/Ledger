@@ -21,6 +21,12 @@ import {
 } from './scheduler';
 import { computeGamification, computeLocalRecommendations } from './gamification';
 import { buildGeminiContextSnapshot, buildWeekDayBoard, moveTaskToDay } from './weekBoard';
+import {
+  buildLedgerChatContext,
+  formatChatBlocks,
+  MAX_CHAT_TURNS,
+  sanitizeChatHistory,
+} from './geminiChat';
 
 test('date math and Saturday-start week alignment', () => {
   assert.equal(dowOf(START), 6); // Saturday 2026-10-03
@@ -410,5 +416,65 @@ test('manual focus duration validation and start-time epoch computation', () => 
   });
   assert.equal(autoTodayMs, nowMs - 50 * 60000);
 });
+
+test('Gemini chat helpers sanitize history, format safe blocks, and summarize ledger context', () => {
+  const sanitized = sanitizeChatHistory([
+    { role: 'system', text: 'ignored' },
+    { role: 'user', text: '   ' },
+    { role: 'user', text: '  Explain AI  ' },
+    { role: 'model', text: 'AI learns patterns from data.' },
+  ]);
+  assert.deepEqual(sanitized, [
+    { role: 'user', text: 'Explain AI' },
+    { role: 'model', text: 'AI learns patterns from data.' },
+  ]);
+
+  const longTurns = Array.from({ length: MAX_CHAT_TURNS + 5 }, (_, i) => ({
+    role: i % 2 === 0 ? 'user' : 'model',
+    text: `msg-${i}`,
+  }));
+  const trimmed = sanitizeChatHistory(longTurns);
+  assert.equal(trimmed.length, MAX_CHAT_TURNS);
+  assert.equal(trimmed[0].text, 'msg-5');
+
+  const blocks = formatChatBlocks('Intro line.\n\n- First bullet\n- Second bullet\n\nClosing.');
+  assert.deepEqual(blocks, [
+    { kind: 'paragraph', text: 'Intro line.' },
+    { kind: 'list', items: ['First bullet', 'Second bullet'] },
+    { kind: 'paragraph', text: 'Closing.' },
+  ]);
+
+  const emptyIdx = reindexSessions({}, {});
+  const baseDoneMap = Object.fromEntries(BASE_DONE.map((id) => [id, 1]));
+  const sched = makeSchedule({
+    fromW: 9,
+    done: baseDoneMap,
+    prior: BASE_PRIOR,
+    idx: emptyIdx,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    live: true,
+  });
+  const gam = computeGamification({
+    idx: emptyIdx,
+    doneMap: baseDoneMap,
+    taskSlices: {},
+    refDay: '2026-12-02',
+  });
+  const ctx = buildLedgerChatContext({
+    weekNumber: 9,
+    idx: emptyIdx,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: baseDoneMap,
+    gamification: gam,
+    schedule: sched,
+  });
+  assert.ok(ctx.includes('Week 9'));
+  assert.ok(ctx.includes('Tracks this week:'));
+});
+
 
 

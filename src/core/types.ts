@@ -215,6 +215,17 @@ export interface GeminiManageResponse {
   actions: GeminiManageAction[];
 }
 
+export interface GeminiChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+  ts: number;
+}
+
+export interface GeminiChatResponse {
+  reply: string;
+}
+
 export interface GoogleTaskList {
   id: string;
   title: string;

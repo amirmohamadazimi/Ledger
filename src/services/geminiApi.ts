@@ -1,5 +1,6 @@
 import type {
   GeminiAnalysisResponse,
+  GeminiChatResponse,
   GeminiManageResponse,
   GeminiRecommendationResponse,
 } from '../core/types';
@@ -117,4 +118,11 @@ export function fetchGeminiManage(payload: {
   };
 }): Promise<GeminiManageResponse> {
   return postGemini<GeminiManageResponse>('/api/gemini/manage', payload);
+}
+
+export function sendGeminiChat(payload: {
+  messages: { role: 'user' | 'model'; text: string }[];
+  ledgerContext?: string;
+}): Promise<GeminiChatResponse> {
+  return postGemini<GeminiChatResponse>('/api/gemini/chat', payload);
 }

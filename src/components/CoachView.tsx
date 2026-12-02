@@ -51,6 +51,7 @@ import {
   updateGoogleTaskStatus,
 } from '../services/googleTasks';
 import { ConfirmDialog } from './ConfirmDialog';
+import { GeminiChatBox } from './GeminiChatBox';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface CoachViewProps {
@@ -494,6 +495,18 @@ export const CoachView: React.FC<CoachViewProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* Row 0: Embedded Multi-Turn Gemini Chat */}
+      <GeminiChatBox
+        weekNumber={cw}
+        idx={idx}
+        settings={settings}
+        budgets={budgets}
+        custom={custom}
+        doneMap={doneMap}
+        gamification={gamification}
+        schedule={schedule}
+      />
+
       {/* Row 1: Gemini Study Hours Analysis */}
       <section className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">

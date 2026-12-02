@@ -46,7 +46,7 @@ function isTransientGeminiError(err: unknown): boolean {
 async function generateWithRetry(
   ai: GoogleGenAI,
   request: {
-    contents: string;
+    contents: Parameters<GoogleGenAI['models']['generateContent']>[0]['contents'];
     config: Parameters<GoogleGenAI['models']['generateContent']>[0]['config'];
   },
 ) {
@@ -354,6 +354,57 @@ async function startServer() {
         actions: [],
       });
       return res.json(parsed);
+    } catch (err) {
+      return sendGeminiError(res, err);
+    }
+  });
+
+  // 4. Multi-turn Gemini Study Chat (uses server-side GEMINI_API_KEY via @google/genai)
+  app.post('/api/gemini/chat', async (req, res) => {
+    try {
+      const body = req.body as Record<string, unknown>;
+      if (!body || typeof body !== 'object' || !Array.isArray(body.messages)) {
+        return res.status(400).json({ error: 'Invalid chat request.' });
+      }
+
+      const cleaned: { role: 'user' | 'model'; parts: { text: string }[] }[] = [];
+      for (const rawTurn of body.messages.slice(-20)) {
+        if (!rawTurn || typeof rawTurn !== 'object') continue;
+        const turn = rawTurn as Record<string, unknown>;
+        const role = turn.role === 'user' || turn.role === 'model' ? turn.role : null;
+        const text = typeof turn.text === 'string' ? turn.text.trim().slice(0, 4000) : '';
+        if (!role || !text) continue;
+        cleaned.push({ role, parts: [{ text }] });
+      }
+
+      if (cleaned.length === 0 || cleaned[cleaned.length - 1].role !== 'user') {
+        return res.status(400).json({ error: 'Enter a message for Gemini first.' });
+      }
+
+      const ledgerContext =
+        typeof body.ledgerContext === 'string' ? body.ledgerContext.trim().slice(0, 3000) : '';
+
+      const systemInstruction =
+        'You are a clear, concise, helpful study & general assistant embedded inside Program Ledger. ' +
+        'Answer directly in plain, well-structured language (short paragraphs or crisp bullet points, no unnecessary filler or hype). ' +
+        (ledgerContext
+          ? `\n\nThe user chose to share their current Program Ledger snapshot for context (use it when relevant to their question):\n${ledgerContext}`
+          : '');
+
+      const ai = getGeminiClient();
+      const response = await generateWithRetry(ai, {
+        contents: cleaned,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction,
+        },
+      });
+
+      const reply = (response.text || '').trim();
+      if (!reply) {
+        return res.status(502).json({ error: 'Gemini returned an empty reply. Please try again.' });
+      }
+      return res.json({ reply });
     } catch (err) {
       return sendGeminiError(res, err);
     }
