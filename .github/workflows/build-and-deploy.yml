@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm install --legacy-peer-deps
       - name: Build static web app for GitHub Pages
         env:
           GITHUB_PAGES: "true"
@@ -50,8 +50,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm install -D electron electron-builder
+      - run: npm install --legacy-peer-deps
+      - run: npm install -D --legacy-peer-deps electron electron-builder
       - name: Build Windows .exe (installer + portable)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -74,15 +74,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm install
-      - run: npm install @capacitor/core @capacitor/android && npm install -D @capacitor/cli
+      - run: npm install --legacy-peer-deps
+      - run: npm install --legacy-peer-deps @capacitor/core@^7 @capacitor/android@^7 && npm install -D --legacy-peer-deps @capacitor/cli@^7
       - name: Build web bundle & sync Android project
         env:
           VITE_API_BASE: ${{ vars.VITE_API_BASE || env.DEFAULT_API_BASE }}
         run: npm run build:apk:init
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
       - name: Compile Android Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - name: Prepare cleanly named debug APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Program-Ledger-debug.apk
       - uses: actions/upload-artifact@v4
@@ -93,14 +95,17 @@ jobs:
   publish-release:
     name: Publish .exe & Debug .apk to GitHub Releases
     needs: [build-windows-exe, build-android-apk]
+    if: ${{ always() && (needs.build-windows-exe.result == 'success' || needs.build-android-apk.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - name: Download Windows .exe artifact
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: Program-Ledger-Windows-EXE
           path: release-assets
       - name: Download Android Debug .apk artifact
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: Program-Ledger-Android-APK
@@ -115,6 +120,7 @@ jobs:
             gh release upload latest release-assets/* --clobber
           else
             gh release create latest release-assets/* \
+              --target "${{ github.sha }}" \
               --title "Program Ledger — Windows (.exe) & Android Debug (.apk)" \
-              --notes "Automated cloud build containing the Windows installer/portable .exe and Android debug .apk."
+              --notes "Automated cloud build containing Program-Ledger-Setup.exe, Program-Ledger-Portable.exe, and Program-Ledger-debug.apk."
           fi

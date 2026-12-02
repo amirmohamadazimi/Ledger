@@ -1,13 +1,16 @@
 {
   "appId": "com.programledger.app",
   "productName": "Program Ledger",
+  "npmRebuild": false,
   "directories": {
     "output": "release"
   },
   "files": [
     "dist/**/*",
     "electron/**/*",
-    "public/pwa-512x512.png"
+    "public/pwa-512x512.png",
+    "public/icon.ico",
+    "!node_modules/**/*"
   ],
   "win": {
     "target": [
@@ -20,12 +23,16 @@
         "arch": ["x64"]
       }
     ],
-    "icon": "public/pwa-512x512.png"
+    "icon": "public/icon.ico"
   },
   "nsis": {
+    "artifactName": "Program-Ledger-Setup.exe",
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true
+  },
+  "portable": {
+    "artifactName": "Program-Ledger-Portable.exe"
   }
 }
