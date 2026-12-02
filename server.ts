@@ -10,7 +10,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL = 'gemini-4-hydrogen';
+const PRIMARY_MODEL = 'gemini-4-hydrogen';
+const FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -27,6 +28,55 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+function isTransientGeminiError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err);
+  return (
+    raw.includes('503') ||
+    raw.includes('UNAVAILABLE') ||
+    raw.includes('high demand') ||
+    raw.includes('500') ||
+    raw.includes('INTERNAL') ||
+    raw.includes('overloaded') ||
+    raw.includes('ECONNRESET') ||
+    raw.includes('ETIMEDOUT') ||
+    raw.includes('fetch failed')
+  );
+}
+
+async function generateWithRetry(
+  ai: GoogleGenAI,
+  request: {
+    contents: string;
+    config: Parameters<GoogleGenAI['models']['generateContent']>[0]['config'];
+  },
+) {
+  const attempts: { model: string; delayMs: number }[] = [
+    { model: PRIMARY_MODEL, delayMs: 0 },
+    { model: PRIMARY_MODEL, delayMs: 650 },
+    { model: FALLBACK_MODEL, delayMs: 300 },
+  ];
+
+  let lastErr: unknown;
+  for (const step of attempts) {
+    if (step.delayMs > 0) {
+      await new Promise((r) => setTimeout(r, step.delayMs));
+    }
+    try {
+      return await ai.models.generateContent({
+        model: step.model,
+        contents: request.contents,
+        config: request.config,
+      });
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientGeminiError(err)) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr;
+}
+
 function sendGeminiError(res: express.Response, err: unknown) {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes('GEMINI_API_KEY')) {
@@ -40,6 +90,11 @@ function sendGeminiError(res: express.Response, err: unknown) {
   if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
     return res.status(429).json({
       error: 'Gemini quota reached right now. Wait a moment or check your API key in Settings > Secrets.',
+    });
+  }
+  if (raw.includes('503') || raw.includes('UNAVAILABLE') || raw.includes('high demand')) {
+    return res.status(503).json({
+      error: 'Gemini is experiencing high demand right now. Please try again in a few seconds.',
     });
   }
   return res.status(500).json({
@@ -98,8 +153,7 @@ async function startServer() {
       const recentPeakHours = Array.isArray(body.recentPeakHours) ? body.recentPeakHours.slice(0, 6) : [];
 
       const ai = getGeminiClient();
-      const response = await ai.models.generateContent({
-        model: MODEL,
+      const response = await generateWithRetry(ai, {
         contents: JSON.stringify({
           localTime,
           dayLabel,
@@ -182,8 +236,7 @@ async function startServer() {
       };
 
       const ai = getGeminiClient();
-      const response = await ai.models.generateContent({
-        model: MODEL,
+      const response = await generateWithRetry(ai, {
         contents: JSON.stringify(summaryPayload),
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -244,8 +297,7 @@ async function startServer() {
       const context = body?.context && typeof body.context === 'object' ? body.context : {};
 
       const ai = getGeminiClient();
-      const response = await ai.models.generateContent({
-        model: MODEL,
+      const response = await generateWithRetry(ai, {
         contents: JSON.stringify({ userRequest: prompt, context }),
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },

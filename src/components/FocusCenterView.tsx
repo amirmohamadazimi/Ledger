@@ -59,6 +59,7 @@ import { computeLocalRecommendations } from '../core/gamification';
 import { fetchGeminiRecommendations } from '../services/geminiApi';
 import { formatCountdown, playGentleChime, useFloatingTimer } from '../hooks/useFloatingTimer';
 import { DayTimelineChart, ReadoutGrid, TrackLegend } from './Charts';
+import { ManualFocusLog } from './ManualFocusLog';
 
 interface FocusCenterViewProps {
   day: string;
@@ -120,11 +121,6 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
   const [geminiRecs, setGeminiRecs] = useState<GeminiRecommendationResponse | null>(null);
   const [loadingGemini, setLoadingGemini] = useState<boolean>(false);
   const [geminiErr, setGeminiErr] = useState<string>('');
-
-  // Manual entry controls inside on-demand analytics drawer
-  const [minutes, setMinutes] = useState<string>('');
-  const [note, setNote] = useState<string>('');
-  const [formError, setFormError] = useState<string>('');
   const [confirmDelKey, setConfirmDelKey] = useState<string | null>(null);
 
   const autoCompletedRef = useRef<number>(0);
@@ -410,41 +406,6 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
     } else {
       notify(`Queued "${rec.title}" for your next 50m block.`);
     }
-  };
-
-  const submitManualMinutes = async (rawMin: number | string, forceRelax = false) => {
-    const min = Number(rawMin);
-    if (!Number.isFinite(min) || min < 1 || min > 600) {
-      setFormError('Enter minutes between 1 and 600.');
-      return;
-    }
-    setFormError('');
-    const useTrack: TrackId = forceRelax ? 'relax' : track;
-    const startMs =
-      day === today()
-        ? Date.now() - min * 60000
-        : new Date(
-            Number(day.slice(0, 4)),
-            Number(day.slice(5, 7)) - 1,
-            Number(day.slice(8)),
-            12,
-            0,
-            0,
-          ).getTime();
-
-    const sess = createSessionFromInput({
-      startMs,
-      minutes: min,
-      track: useTrack,
-      task: useTrack === 'relax' ? '' : taskId,
-      note: note || (useTrack === 'relax' ? 'Relaxing break' : ''),
-      src: 'typed',
-      type: useTrack === 'relax' ? 'rest' : 'work',
-    });
-    setMinutes('');
-    setNote('');
-    await onAddSession(sess);
-    notify(`Logged ${min}m to ${TR[useTrack].name}.`);
   };
 
   // Ring geometry
@@ -839,6 +800,17 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
         )}
       </section>
 
+      {/* DEDICATED MANUAL FOCUS TIME INPUT SECTION */}
+      <ManualFocusLog
+        day={day}
+        idx={idx}
+        schedule={schedule}
+        doneMap={doneMap}
+        custom={custom}
+        onAddSession={onAddSession}
+        notify={notify}
+      />
+
       {/* ON-DEMAND ANALYTICS & DAILY LOG TOGGLE */}
       <div>
         <button
@@ -908,110 +880,6 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
               </p>
               <DayTimelineChart day={day} idx={idx} custom={custom} />
               <TrackLegend tracks={activeTracks} />
-            </section>
-
-            {/* Quick Manual Log */}
-            <section className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4">
-              <h3 className="font-display text-sm font-semibold m-0">Manual log</h3>
-              <p className="text-xs text-[var(--muted)] mt-0.5 mb-3">
-                Add completed focus or relaxing minutes directly to this day.
-              </p>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  submitManualMinutes(minutes);
-                }}
-                className="space-y-2.5"
-                noValidate
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-[136px_minmax(0,1fr)_108px] gap-2">
-                  <select
-                    value={track}
-                    onChange={(e) => {
-                      setTrack(e.target.value as TrackId);
-                      setTaskId('');
-                    }}
-                    aria-label="Manual log track"
-                    className="w-full min-w-0 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)]"
-                  >
-                    {TRACKS.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={taskId}
-                    disabled={track === 'relax'}
-                    onChange={(e) => setTaskId(e.target.value)}
-                    aria-label="Manual log task"
-                    className="w-full min-w-0 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)] truncate disabled:opacity-50"
-                  >
-                    <option value="">{track === 'relax' ? 'Relaxing break' : 'No task, track only'}</option>
-                    {taskOptions.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.t}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    max={600}
-                    step={1}
-                    placeholder="Minutes"
-                    value={minutes}
-                    onChange={(e) => {
-                      setMinutes(e.target.value);
-                      if (formError) setFormError('');
-                    }}
-                    aria-label="Minutes"
-                    className="w-full min-w-0 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-mono-num text-[var(--ink)]"
-                  />
-                </div>
-                <input
-                  type="text"
-                  maxLength={300}
-                  placeholder="Note (optional)"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  aria-label="Session note"
-                  className="w-full min-w-0 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)]"
-                />
-                {formError && (
-                  <p role="alert" className="text-xs font-medium text-[var(--bad)] m-0">
-                    {formError}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-[var(--muted)]">Quick:</span>
-                    {[25, 50, 90].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => submitManualMinutes(m)}
-                        className="min-h-[34px] px-2.5 rounded-md border border-[var(--line)] bg-[var(--soft)] text-xs font-mono-num text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
-                      >
-                        {m}m
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => submitManualMinutes(10, true)}
-                      className="min-h-[34px] px-2.5 rounded-md border border-[var(--relax)]/40 bg-[var(--relax-soft)] text-xs font-mono-num text-[var(--relax)] font-medium cursor-pointer"
-                    >
-                      +10m Relax
-                    </button>
-                  </div>
-                  <button
-                    type="submit"
-                    className="min-h-[38px] px-4 rounded-lg bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold cursor-pointer"
-                  >
-                    Add entry
-                  </button>
-                </div>
-              </form>
             </section>
 
             {/* Classes + Logged Entries */}

@@ -5,12 +5,14 @@ import { fmParseAny, exportSessionsCSV } from './focusmeter';
 import { BASE_DONE, BASE_PRIOR, BASE_WEEKLY, MILES, START, TASKS } from './programData';
 import {
   budgetOf,
+  computeManualStartMs,
   createSeedSessions,
   createSessionFromInput,
   dayTargetOf,
   getBaselineSchedule,
   makeSchedule,
   milestoneStatus,
+  parseManualDurationMinutes,
   queryRange,
   reindexSessions,
   relaxSecInRange,
@@ -374,4 +376,39 @@ test('Week Controller today placement boosts task to #1 in Focus recommendations
   assert.ok(briefing.includes('## Track Pace'));
   assert.ok(briefing.includes('[moved]'));
 });
+
+test('manual focus duration validation and start-time epoch computation', () => {
+  assert.deepEqual(parseManualDurationMinutes('1', '30'), { totalMinutes: 90, error: null });
+  assert.deepEqual(parseManualDurationMinutes('', '45'), { totalMinutes: 45, error: null });
+  assert.deepEqual(parseManualDurationMinutes('2', ''), { totalMinutes: 120, error: null });
+
+  const emptyRes = parseManualDurationMinutes('', '');
+  assert.ok(emptyRes.error !== null && emptyRes.totalMinutes === 0);
+
+  const zeroRes = parseManualDurationMinutes('0', '0');
+  assert.ok(zeroRes.error !== null && zeroRes.totalMinutes === 0);
+
+  const tooBigRes = parseManualDurationMinutes('11', '0');
+  assert.ok(tooBigRes.error !== null);
+
+  const explicitMs = computeManualStartMs({
+    day: '2026-12-02',
+    startTimeHHMM: '14:30',
+    totalMinutes: 50,
+    refToday: '2026-12-02',
+  });
+  const dt = new Date(explicitMs);
+  assert.equal(dt.getHours(), 14);
+  assert.equal(dt.getMinutes(), 30);
+
+  const nowMs = new Date(2026, 11, 2, 16, 0, 0).getTime();
+  const autoTodayMs = computeManualStartMs({
+    day: '2026-12-02',
+    totalMinutes: 50,
+    refToday: '2026-12-02',
+    nowMs,
+  });
+  assert.equal(autoTodayMs, nowMs - 50 * 60000);
+});
+
 

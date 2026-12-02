@@ -599,3 +599,53 @@ export function createSeedSessions(refDay = today()): Record<string, FocusSessio
 
   return out;
 }
+
+/** Validates manual hours + minutes inputs into total minutes (1..600). */
+export function parseManualDurationMinutes(
+  hoursRaw: string,
+  minutesRaw: string,
+): { totalMinutes: number; error: string | null } {
+  const hTrim = String(hoursRaw || '').trim();
+  const mTrim = String(minutesRaw || '').trim();
+  if (!hTrim && !mTrim) {
+    return { totalMinutes: 0, error: 'Enter hours or minutes to log.' };
+  }
+  const hVal = hTrim ? Number(hTrim) : 0;
+  const mVal = mTrim ? Number(mTrim) : 0;
+  if (!Number.isFinite(hVal) || !Number.isFinite(mVal) || hVal < 0 || mVal < 0) {
+    return { totalMinutes: 0, error: 'Hours and minutes must be zero or positive numbers.' };
+  }
+  const total = Math.round(hVal * 60 + mVal);
+  if (total < 1 || total > 600) {
+    return { totalMinutes: 0, error: 'Total duration must be between 1 minute and 10 hours (600m).' };
+  }
+  return { totalMinutes: total, error: null };
+}
+
+/** Computes a local epoch timestamp for a manual session on a given YYYY-MM-DD day. */
+export function computeManualStartMs(params: {
+  day: string;
+  startTimeHHMM?: string;
+  totalMinutes: number;
+  refToday: string;
+  nowMs?: number;
+}): number {
+  const { day, startTimeHHMM, totalMinutes, refToday, nowMs = Date.now() } = params;
+  const y = Number(day.slice(0, 4));
+  const mo = Number(day.slice(5, 7)) - 1;
+  const d = Number(day.slice(8, 10));
+
+  const timeStr = String(startTimeHHMM || '').trim();
+  if (/^\d{2}:\d{2}$/.test(timeStr)) {
+    const [hh, mm] = timeStr.split(':').map(Number);
+    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      return new Date(y, mo, d, hh, mm, 0).getTime();
+    }
+  }
+
+  if (day === refToday) {
+    return nowMs - totalMinutes * 60000;
+  }
+  return new Date(y, mo, d, 12, 0, 0).getTime();
+}
+
