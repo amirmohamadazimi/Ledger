@@ -27,6 +27,12 @@ import {
   MAX_CHAT_TURNS,
   sanitizeChatHistory,
 } from './geminiChat';
+import {
+  buildSamplePlanJson,
+  normalizeImportTrack,
+  parseGeminiPlanText,
+  toGoogleTaskDueIso,
+} from './planImport';
 
 test('date math and Saturday-start week alignment', () => {
   assert.equal(dowOf(START), 6); // Saturday 2026-10-03
@@ -475,6 +481,71 @@ test('Gemini chat helpers sanitize history, format safe blocks, and summarize le
   assert.ok(ctx.includes('Week 9'));
   assert.ok(ctx.includes('Tracks this week:'));
 });
+
+test('Gemini plan digester parses fenced JSON, CSV, and Markdown checklists with duplicate checks', () => {
+  // 1. Fenced JSON inside conversational Gemini prose
+  const fencedJson = [
+    'Sure! Here is your study plan for the next two weeks:',
+    '```json',
+    buildSamplePlanJson(9),
+    '```',
+    'Let me know if you want to adjust any hours.',
+  ].join('\n');
+
+  const jsonRes = parseGeminiPlanText(fencedJson, {
+    existingTitles: ['Draft 1-page Supply Chain Finance case outline'],
+  });
+  assert.equal(jsonRes.error, null);
+  assert.equal(jsonRes.format, 'json');
+  assert.equal(jsonRes.tasks.length, 2);
+  assert.equal(jsonRes.tasks[0].track, 'quant');
+  assert.equal(jsonRes.tasks[0].hours, 3);
+  assert.deepEqual(jsonRes.tasks[0].slices, { 9: 1.5, 10: 1.5 });
+  assert.equal(jsonRes.tasks[0].isDuplicate, false);
+  assert.equal(jsonRes.tasks[1].track, 'scf');
+  assert.equal(jsonRes.tasks[1].isDuplicate, true);
+
+  // 2. CSV format with quoted commas and multi-week slices
+  const csv = [
+    'track,title,hours,slices,day,notes',
+    'Research,"Read Keshav paper, annotate notes",2,"W10:1;W11:1",2026-12-06,"Focus on 3-pass method"',
+    'Career,Update Quant CV bullets,1.5,W10:1.5,,Keep to 1 page',
+  ].join('\n');
+  const csvRes = parseGeminiPlanText(csv);
+  assert.equal(csvRes.error, null);
+  assert.equal(csvRes.format, 'csv');
+  assert.equal(csvRes.tasks.length, 2);
+  assert.equal(csvRes.tasks[0].track, 'res');
+  assert.equal(csvRes.tasks[0].title, 'Read Keshav paper, annotate notes');
+  assert.deepEqual(csvRes.tasks[0].slices, { 10: 1, 11: 1 });
+  assert.equal(csvRes.tasks[0].day, '2026-12-06');
+  assert.equal(csvRes.tasks[1].track, 'career');
+
+  // 3. Markdown checklist format
+  const md = [
+    '## Supply Chain Finance',
+    '- [ ] Review factoring vs reverse factoring (2h, W10)',
+    '- [ ] [AI] Fine-tune small classifier prototype (90m, 2026-12-08)',
+  ].join('\n');
+  const mdRes = parseGeminiPlanText(md);
+  assert.equal(mdRes.error, null);
+  assert.equal(mdRes.format, 'markdown');
+  assert.equal(mdRes.tasks.length, 2);
+  assert.equal(mdRes.tasks[0].track, 'scf');
+  assert.equal(mdRes.tasks[0].hours, 2);
+  assert.deepEqual(mdRes.tasks[0].slices, { 10: 2 });
+  assert.equal(mdRes.tasks[1].track, 'ai');
+  assert.equal(mdRes.tasks[1].hours, 1.5);
+  assert.equal(mdRes.tasks[1].day, '2026-12-08');
+
+  // 4. Empty / invalid input returns clean error
+  assert.ok(parseGeminiPlanText('').error !== null);
+  assert.ok(parseGeminiPlanText('just a random sentence with no tasks').error !== null);
+  assert.equal(normalizeImportTrack('Machine Learning'), 'ai');
+  assert.equal(toGoogleTaskDueIso('2026-12-08'), '2026-12-08T00:00:00.000Z');
+  assert.equal(toGoogleTaskDueIso('bad-date'), undefined);
+});
+
 
 
 

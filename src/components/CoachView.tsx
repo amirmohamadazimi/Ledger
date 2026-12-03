@@ -28,10 +28,11 @@ import type {
   TaskDef,
   TrackId,
   WeekBudgetOverride,
+  WeekDayAssignments,
   WeekDayPlansMap,
 } from '../core/types';
 import { MILES, PLAN_TRACKS, QUEUE_TRACKS, TR, trackColor } from '../core/programData';
-import { addDays, curWeek, fh, hrs, sumObj, today, weekStart } from '../core/dates';
+import { addDays, curWeek, fh, hrs, sumObj, today, weekStart, weekStartOf } from '../core/dates';
 import {
   budgetOf,
   milestoneStatus,
@@ -41,6 +42,7 @@ import {
   resolveTask,
 } from '../core/scheduler';
 import { buildGeminiContextSnapshot } from '../core/weekBoard';
+import { toGoogleTaskDueIso, type ParsedPlanTask } from '../core/planImport';
 import { fetchGeminiAnalysis, fetchGeminiManage } from '../services/geminiApi';
 import {
   createGoogleTask,
@@ -53,6 +55,7 @@ import {
 import { ConfirmDialog } from './ConfirmDialog';
 import { GeminiChatBox } from './GeminiChatBox';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { PlanDigestImport } from './PlanDigestImport';
 
 interface CoachViewProps {
   user: User | null;
@@ -70,6 +73,7 @@ interface CoachViewProps {
   onAddCustomTask: (track: QueueTrackId, title: string, hours: number) => Promise<TaskDef>;
   onToggleDone: (id: string, done: boolean) => Promise<void>;
   onSaveTaskSlices: (taskId: string, weeks: Record<number, number>) => Promise<void>;
+  onSaveWeekPlan: (weekStartDate: string, assignments: WeekDayAssignments) => Promise<void>;
   onStartTimer: (timer: ActiveTimer) => Promise<void>;
   onJumpToFocus: () => void;
   notify: (msg: string) => void;
@@ -81,6 +85,7 @@ interface PendingConfirm {
   confirmLabel: string;
   destructive?: boolean;
   run: () => Promise<void>;
+  onCancelCallback?: () => void;
 }
 
 const QUEUE_SET = new Set<string>(QUEUE_TRACKS);
@@ -106,6 +111,7 @@ export const CoachView: React.FC<CoachViewProps> = ({
   onAddCustomTask,
   onToggleDone,
   onSaveTaskSlices,
+  onSaveWeekPlan,
   onStartTimer,
   onJumpToFocus,
   notify,
@@ -465,6 +471,87 @@ export const CoachView: React.FC<CoachViewProps> = ({
     }
   };
 
+  const handleCommitPlanImport = async (params: {
+    tasks: ParsedPlanTask[];
+    addToLedger: boolean;
+    addToGoogleTasks: boolean;
+  }): Promise<boolean> => {
+    const { tasks, addToLedger, addToGoogleTasks } = params;
+    if (tasks.length === 0) return false;
+
+    const runBatch = async () => {
+      let ledgerCount = 0;
+      let googleCount = 0;
+      const weekUpdates: Record<string, WeekDayAssignments> = {};
+
+      if (addToLedger) {
+        for (const item of tasks) {
+          const created = await onAddCustomTask(item.track, item.title, item.hours);
+          ledgerCount += 1;
+          if (Object.keys(item.slices).length > 0) {
+            await onSaveTaskSlices(created.id, item.slices);
+          }
+          if (item.day) {
+            const ws = weekStartOf(item.day);
+            if (!weekUpdates[ws]) {
+              weekUpdates[ws] = { ...(weekPlans[ws] || {}) };
+            }
+            weekUpdates[ws][created.id] = item.day;
+          }
+        }
+        for (const [ws, assignments] of Object.entries(weekUpdates)) {
+          await onSaveWeekPlan(ws, assignments);
+        }
+      }
+
+      if (addToGoogleTasks && tasksToken) {
+        const listId = selectedListId || '@default';
+        for (const item of tasks) {
+          const sliceSummary = Object.entries(item.slices)
+            .sort((a, b) => Number(a[0]) - Number(b[0]))
+            .map(([w, h]) => `W${w} ${fh(h)}`)
+            .join(', ');
+          const metaLine = `[${TR[item.track].name} · ${fh(item.hours)}${sliceSummary ? ` · ${sliceSummary}` : ''}]`;
+          const combinedNotes = item.notes ? `${metaLine}\n${item.notes}` : metaLine;
+          await createGoogleTask(tasksToken, listId, {
+            title: item.title,
+            notes: combinedNotes,
+            dueIso: toGoogleTaskDueIso(item.due || item.day),
+          });
+          googleCount += 1;
+        }
+        await loadGoogleTasks(listId);
+      }
+
+      const summaryParts: string[] = [];
+      if (ledgerCount > 0) summaryParts.push(`${ledgerCount} in Program Ledger`);
+      if (googleCount > 0) summaryParts.push(`${googleCount} in Google Tasks`);
+      notify(`Created ${summaryParts.join(' and ')}.`);
+    };
+
+    if (addToGoogleTasks && tasksToken) {
+      const listName =
+        taskLists.find((l) => l.id === selectedListId)?.title || 'your Google Tasks list';
+      return new Promise<boolean>((resolve) => {
+        setPendingConfirm({
+          title: `Create ${tasks.length} task${tasks.length === 1 ? '' : 's'}?`,
+          description: addToLedger
+            ? `Define ${tasks.length} task${tasks.length === 1 ? '' : 's'} in Program Ledger and also add them to "${listName}".`
+            : `Add ${tasks.length} task${tasks.length === 1 ? '' : 's'} to "${listName}".`,
+          confirmLabel: 'Create tasks',
+          run: async () => {
+            await runBatch();
+            resolve(true);
+          },
+          onCancelCallback: () => resolve(false),
+        });
+      });
+    }
+
+    await runBatch();
+    return true;
+  };
+
   const formatActionSummary = (a: GeminiManageAction): string => {
     if (a.type === 'add_task') {
       const tr = TR[normalizeQueueTrack(a.track)].name;
@@ -495,7 +582,23 @@ export const CoachView: React.FC<CoachViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Row 0: Embedded Multi-Turn Gemini Chat */}
+      {/* Row 0: Digest Gemini Plan File / Paste (works offline on web, .exe, .apk, GitHub Pages) */}
+      <PlanDigestImport
+        weekNumber={cw}
+        idx={idx}
+        settings={settings}
+        budgets={budgets}
+        custom={custom}
+        doneMap={doneMap}
+        gamification={gamification}
+        schedule={schedule}
+        hasGoogleTasks={Boolean(tasksToken)}
+        onConnectGoogle={onSignIn}
+        onCommitImport={handleCommitPlanImport}
+        notify={notify}
+      />
+
+      {/* Row 1: Embedded Multi-Turn Gemini Chat */}
       <GeminiChatBox
         weekNumber={cw}
         idx={idx}
@@ -507,7 +610,7 @@ export const CoachView: React.FC<CoachViewProps> = ({
         schedule={schedule}
       />
 
-      {/* Row 1: Gemini Study Hours Analysis */}
+      {/* Row 2: Gemini Study Hours Analysis */}
       <section className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -957,7 +1060,10 @@ export const CoachView: React.FC<CoachViewProps> = ({
         busy={confirmBusy}
         onConfirm={executePendingConfirm}
         onCancel={() => {
-          if (!confirmBusy) setPendingConfirm(null);
+          if (!confirmBusy) {
+            pendingConfirm?.onCancelCallback?.();
+            setPendingConfirm(null);
+          }
         }}
       />
     </div>

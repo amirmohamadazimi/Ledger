@@ -458,6 +458,7 @@ export default function App() {
               onAddCustomTask={store.addCustomTask}
               onToggleDone={store.toggleTaskDone}
               onSaveTaskSlices={store.saveTaskSlices}
+              onSaveWeekPlan={store.saveWeekPlan}
               onStartTimer={store.startTimer}
               onJumpToFocus={() => setView('focus')}
               notify={notify}
