@@ -7,23 +7,28 @@ import type {
   PlanTrackId,
   QueueTrackId,
   TaskDef,
+  TaskSlicesMap,
   TrackDef,
   TrackId,
+  WeekDayPlansMap,
 } from './types';
 
 export const START = '2026-10-03';
-export const BASE_WEEKLY = 16;
+export const BASE_WEEKLY = 34; // Sustainable study cap (29.0h desk + 5.0h commute audio)
+export const MASTER_PLAN_START = '2026-12-03'; // Thu, 12 Azar 1405
 export const ROADMAP = 'https://claude.ai/artifact/1AfRuQivUuM7CfPEiAUgqK';
 export const SCFDOC = 'https://claude.ai/code/artifact/dc8f2dff-623b-434a-9638-874d3822eb00';
-export const AICOURSE = 'https://bardia.ai/ai-course/?v=3';
 
+// Note: Internal track IDs ('quant', 'uni', 'scf', 'res', 'ai', 'career') stay fixed
+// for 100% compatibility with Firestore security rules, saved sessions, and CSS tokens.
+// GRE & AI Engineering are permanently purged (0 h/wk); the 'ai' slot now holds Languages (IELTS & German).
 export const TRACKS: TrackDef[] = [
-  { id: 'quant', name: 'Quant', long: 'Quant roadmap (first priority)' },
-  { id: 'uni', name: 'University', long: 'University courses' },
-  { id: 'scf', name: 'SCF', long: 'SCF project with Arash' },
-  { id: 'res', name: 'Research', long: 'Research proposal for Dr. Mehrabian' },
-  { id: 'ai', name: 'AI', long: 'AI engineering course' },
-  { id: 'career', name: 'Career', long: 'Internship and career steps' },
+  { id: 'quant', name: 'Quant & Stats', long: 'Freund 8e retake & Quant roadmap (Q1–Q3)' },
+  { id: 'uni', name: 'University', long: 'Kharazmi Fall 1405–1406 & Spring courses' },
+  { id: 'scf', name: 'Plan C', long: 'Iran–China trade financing with Arash (capped)' },
+  { id: 'res', name: 'Research', long: 'Dr. Mehrabian empirical DEA paper (Phase 1–2)' },
+  { id: 'ai', name: 'Languages', long: 'IELTS 7.0+ & German B2 (GRE & AI Eng purged)' },
+  { id: 'career', name: 'Career', long: 'Tehran capital market internships, GitHub & SEO' },
   { id: 'relax', name: 'Relax', long: '50/10 recovery and relaxing breaks' },
   { id: 'other', name: 'Other', long: 'Not assigned to a track' },
 ];
@@ -43,16 +48,107 @@ export const trackColor = (t: TrackId | string): string =>
   `var(--t-${t in TR ? t : 'other'})`;
 
 export const PERIODS: PeriodDef[] = [
-  { a: 1, b: 8, kind: 'teach', name: 'Autumn term, first half', short: 'Autumn 1', bud: { quant: 6, uni: 4, scf: 2.5, res: 2.5, ai: 0, career: 1 } },
-  { a: 9, b: 14, kind: 'teach', name: 'Autumn term, second half', short: 'Autumn 2', bud: { quant: 7, uni: 5, scf: 2, res: 1, ai: 0, career: 1 } },
-  { a: 15, b: 15, kind: 'exam', name: 'Study week before exams', short: 'Study', bud: { quant: 3, uni: 13, scf: 0, res: 0, ai: 0, career: 0 } },
-  { a: 16, b: 18, kind: 'exam', name: 'Autumn exams', short: 'Exams', bud: { quant: 3, uni: 13, scf: 0, res: 0, ai: 0, career: 0 } },
-  { a: 19, b: 19, kind: 'break', name: 'Break between terms', short: 'Break', bud: { quant: 13, uni: 0, scf: 4, res: 2, ai: 4, career: 1 }, est: true },
-  { a: 20, b: 24, kind: 'teach', name: 'Spring term starts', short: 'Spring 1', bud: { quant: 6, uni: 4, scf: 2, res: 1.5, ai: 2, career: 0.5 }, est: true },
-  { a: 25, b: 26, kind: 'break', name: 'Nowruz holidays', short: 'Nowruz', bud: { quant: 10, uni: 1, scf: 2, res: 3, ai: 4, career: 0 } },
-  { a: 27, b: 36, kind: 'teach', name: 'Spring term', short: 'Spring 2', bud: { quant: 6.5, uni: 4, scf: 1, res: 2, ai: 2, career: 0.5 }, est: true },
-  { a: 37, b: 39, kind: 'exam', name: 'Spring exams', short: 'Exams', bud: { quant: 3, uni: 13, scf: 0, res: 0, ai: 0, career: 0 }, est: true },
-  { a: 40, b: 52, kind: 'break', name: 'Summer', short: 'Summer', bud: { quant: 11, uni: 0, scf: 2, res: 2, ai: 9, career: 0 }, est: true },
+  {
+    a: 1,
+    b: 8,
+    kind: 'teach',
+    name: 'Fall 1405 Pre-Launch Baseline',
+    short: 'Baseline',
+    bud: { quant: 10, uni: 14, scf: 1.5, res: 5, ai: 2.5, career: 1 },
+  },
+  {
+    a: 9,
+    b: 11,
+    kind: 'teach',
+    name: 'Azar Crunch Cap (44h/wk)',
+    short: 'Azar Crunch',
+    bud: { quant: 13.5, uni: 16.5, scf: 0.5, res: 9.5, ai: 3.5, career: 0.5 },
+  },
+  {
+    a: 12,
+    b: 14,
+    kind: 'teach',
+    name: 'Late Azar & Dey Classes (39h/wk)',
+    short: 'Dey Classes',
+    bud: { quant: 7.5, uni: 18.5, scf: 0.5, res: 8.5, ai: 3.5, career: 0.5 },
+  },
+  {
+    a: 15,
+    b: 15,
+    kind: 'exam',
+    name: 'Forjeh Break & Research 85% Freeze',
+    short: 'Forjeh',
+    bud: { quant: 4, uni: 19, scf: 0, res: 12, ai: 3.5, career: 0.5 },
+  },
+  {
+    a: 16,
+    b: 18,
+    kind: 'exam',
+    name: 'Kharazmi Finals Window & Research Delivery',
+    short: 'Finals',
+    bud: { quant: 5, uni: 27, scf: 0.5, res: 2.5, ai: 3.5, career: 0.5 },
+  },
+  {
+    a: 19,
+    b: 19,
+    kind: 'break',
+    name: 'Between-Term Break & Internship Launch',
+    short: 'Break',
+    bud: { quant: 7, uni: 0, scf: 2, res: 2, ai: 17.5, career: 5.5 },
+  },
+  {
+    a: 20,
+    b: 24,
+    kind: 'teach',
+    name: 'Spring Steady State M3–M4 (34h/wk)',
+    short: 'Spring 1',
+    bud: { quant: 1.5, uni: 13.5, scf: 0.5, res: 0, ai: 15.5, career: 3 },
+    est: true,
+  },
+  {
+    a: 25,
+    b: 26,
+    kind: 'break',
+    name: 'Nowruz 1406 Sprint (IELTS & Quant Q2)',
+    short: 'Nowruz',
+    bud: { quant: 8, uni: 2, scf: 2, res: 0, ai: 16, career: 6 },
+  },
+  {
+    a: 27,
+    b: 36,
+    kind: 'teach',
+    name: 'Spring Term M5–M6 — IELTS Sprint',
+    short: 'Spring 2',
+    bud: { quant: 1, uni: 15, scf: 0.5, res: 0, ai: 17, career: 0.5 },
+    est: true,
+  },
+  {
+    a: 37,
+    b: 39,
+    kind: 'exam',
+    name: 'Spring Exams & IELTS 7.0+ Target Window',
+    short: 'IELTS Window',
+    bud: { quant: 0, uni: 19, scf: 0, res: 0, ai: 15, career: 0 },
+    est: true,
+  },
+  {
+    a: 40,
+    b: 48,
+    kind: 'break',
+    name: 'Summer Surge M7–M8 — German Super-Intensive',
+    short: 'Summer B1',
+    bud: { quant: 7, uni: 0, scf: 1, res: 0, ai: 25, career: 1 },
+    est: true,
+  },
+  {
+    a: 49,
+    b: 65,
+    kind: 'teach',
+    name: 'Autumn 2027 Surge M9–M12 — German B2 & Quant Q3',
+    short: 'B2 + Quant Q3',
+    bud: { quant: 12, uni: 2, scf: 0.5, res: 0, ai: 19, career: 0.5 },
+    est: true,
+  },
 ];
 
 export const DAY_W: {
@@ -60,14 +156,14 @@ export const DAY_W: {
   flat: Record<number, number>;
 } = {
   teach: {
-    quant: { 0: 0.5, 4: 5 / 12, 5: 1 / 12 },
-    uni: { 6: 0.375, 1: 0.25, 3: 0.375 },
-    scf: { 2: 0.6, 4: 0.4 },
-    res: { 1: 0.6, 5: 0.4 },
-    career: { 5: 1 },
-    ai: { 1: 0.5, 5: 0.5 },
+    quant: { 6: 0.1, 0: 0.15, 1: 0.15, 2: 0.1, 3: 0.15, 4: 0.15, 5: 0.2 },
+    uni: { 6: 0.18, 0: 0.12, 1: 0.18, 2: 0.14, 3: 0.16, 4: 0.12, 5: 0.1 },
+    scf: { 1: 0.4, 3: 0.3, 4: 0.3 },
+    res: { 6: 0.12, 0: 0.2, 2: 0.18, 3: 0.12, 4: 0.16, 5: 0.22 },
+    career: { 4: 0.6, 5: 0.4 },
+    ai: { 6: 0.18, 0: 0.18, 2: 0.18, 3: 0.14, 4: 0.16, 5: 0.16 },
   },
-  flat: { 6: 0.154, 0: 0.154, 1: 0.154, 2: 0.154, 3: 0.154, 4: 0.154, 5: 0.076 },
+  flat: { 6: 0.15, 0: 0.15, 1: 0.15, 2: 0.15, 3: 0.15, 4: 0.15, 5: 0.1 },
 };
 
 export const TERM1: [number, number] = [1, 14];
@@ -88,131 +184,44 @@ export const CLASSES: ClassItem[] = [
 ];
 
 export const EVENTS: CalendarEvent[] = [
-  { day: '2027-01-09', t: 'Study week starts. No classes (estimated from exam dates)', k: 'info' },
-  { day: '2027-01-17', t: 'Exam: Islamic Revolution of Iran, 08:00 to 10:00', k: 'exam' },
-  { day: '2027-01-19', t: 'Exam: Principles of Simulation, 10:00 to 12:00', k: 'exam' },
-  { day: '2027-01-23', t: 'Exam: Industrial Plant Design, 10:00 to 12:00', k: 'exam' },
-  { day: '2027-01-30', t: 'Exam: Corporate Finance, 10:00 to 12:00', k: 'exam' },
-  { day: '2027-02-01', t: 'Exam: Warehouse and Inventory Management, 10:00 to 12:00', k: 'exam' },
-  { day: '2027-02-13', t: 'Spring term starts (estimate)', k: 'info' },
-  { day: '2027-03-21', t: 'Nowruz', k: 'info' },
-  { day: '2027-04-02', t: 'Six months: full plan review', k: 'mile' },
-];
-
-const QUANT_RAW: { id: string; t: string; h: number; ph: string; opt: number }[] = [
-  { id: 'z-terminal', t: 'Files, folders and the terminal, from zero', h: 2, ph: '00', opt: 0 },
-  { id: 'p0t1', t: 'Git: save your work step by step', h: 2, ph: '00', opt: 0 },
-  { id: 'p0t0', t: 'GitHub account and six project repositories', h: 1, ph: '00', opt: 0 },
-  { id: 'p0t2', t: 'A clean Python setup for each project', h: 2, ph: '00', opt: 0 },
-  { id: 'p0t3', t: 'Install the databases: PostgreSQL, DBeaver, DuckDB', h: 1, ph: '00', opt: 0 },
-  { id: 'p0t4', t: 'Get real market data onto your computer', h: 2, ph: '00', opt: 0 },
-  { id: 'g-stock', t: 'What a stock, an exchange and a trade are', h: 3, ph: 'G0', opt: 0 },
-  { id: 'g-bar', t: 'Read one row of market data', h: 3, ph: 'G0', opt: 0 },
-  { id: 'g-return', t: 'What a return is, by hand', h: 3, ph: 'G0', opt: 0 },
-  { id: 'g-adjust', t: 'Why prices get adjusted', h: 3, ph: 'G0', opt: 0 },
-  { id: 'g-risk', t: 'Risk and volatility in plain numbers', h: 4, ph: 'G0', opt: 0 },
-  { id: 'g-bench', t: 'Compared to what? Index, risk-free rate, inflation, Sharpe ratio', h: 4, ph: 'G0', opt: 0 },
-  { id: 'g-portfolio', t: 'What a portfolio is', h: 3, ph: 'G0', opt: 0 },
-  { id: 'g-tse', t: 'How the Tehran market is different', h: 4, ph: 'G0', opt: 0 },
-  { id: 'g-shape', t: 'Three shapes of market data', h: 2, ph: 'G0', opt: 0 },
-  { id: 'g-backtest', t: 'Signal, strategy, backtest: three words the plan keeps using', h: 4, ph: 'G0', opt: 0 },
-  { id: 'g-job', t: 'What a quant analyst does all day', h: 3, ph: 'G0', opt: 0 },
-  { id: 'p1-py0', t: 'Python and NumPy from zero', h: 10, ph: '01', opt: 0 },
-  { id: 'p1t0', t: 'pandas basics (McKinney chapter 5)', h: 8, ph: '01', opt: 0 },
-  { id: 'p1t1', t: 'Loading and cleaning data (McKinney chapters 6 and 7)', h: 9, ph: '01', opt: 0 },
-  { id: 'p1t2', t: 'Joining and reshaping tables (McKinney chapter 8)', h: 8, ph: '01', opt: 0 },
-  { id: 'p1t3', t: 'Charts and group-by (McKinney chapters 9 and 10)', h: 8, ph: '01', opt: 0 },
-  { id: 'p1t4', t: 'Time series in pandas (McKinney chapter 11). Do it twice', h: 12, ph: '01', opt: 0 },
-  { id: 'p1t5', t: 'Finish numpy-100 and the pandas exercises', h: 8, ph: '01', opt: 0 },
-  { id: 'p1t6', t: 'Vectorisation: no loops over rows', h: 4, ph: '01', opt: 0 },
-  { id: 'p1t7', t: 'SQL from zero', h: 6, ph: '01', opt: 0 },
-  { id: 'p1t8', t: 'Window functions: the SQL that quants are asked', h: 10, ph: '01', opt: 0 },
-  { id: 'p1-realsql', t: 'Redo the window queries on real bars', h: 3, ph: '01', opt: 0 },
-  { id: 'p1t9', t: 'Thirty medium SQL problems, timed', h: 8, ph: '01', opt: 0 },
-  { id: 'p1t10', t: 'From notebooks to proper code', h: 6, ph: '01', opt: 0 },
-  { id: 'p1t11', t: 'Optional course: HKUST Python and Statistics for Financial Analysis', h: 6, ph: '01', opt: 1 },
-  { id: 'p1proj', t: 'Project: Market Data Warehouse', h: 14, ph: '01', opt: 0 },
-  { id: 'm-school', t: 'School maths, refreshed', h: 8, ph: '02', opt: 0 },
-  { id: 'm-stats', t: 'Average, spread, and moving together', h: 4, ph: '02', opt: 0 },
-  { id: 'p2t0', t: 'Vectors, combinations and independence', h: 5, ph: '02', opt: 0 },
-  { id: 'p2t1', t: 'Matrices as machines that move vectors', h: 5, ph: '02', opt: 0 },
-  { id: 'p2t2', t: 'Solving Ax = b: when there is one answer, none, or many', h: 6, ph: '02', opt: 0 },
-  { id: 'p2t3', t: 'Projections and the best-fit line', h: 6, ph: '02', opt: 0 },
-  { id: 'p2t4', t: 'Eigenvalues and eigenvectors', h: 6, ph: '02', opt: 0 },
-  { id: 'p2t5', t: 'Portfolio variance as a formula, and when a covariance table is usable', h: 5, ph: '02', opt: 0 },
-  { id: 'p2t6', t: 'SVD and PCA, coded from scratch', h: 7, ph: '02', opt: 0 },
-  { id: 'p2t7', t: 'Calculus in one variable: slopes and approximations', h: 5, ph: '02', opt: 0 },
-  { id: 'p2t8', t: 'Calculus in many variables: gradient and Hessian', h: 6, ph: '02', opt: 0 },
-  { id: 'p2t9', t: 'Finding the best point under a rule: Lagrange multipliers', h: 5, ph: '02', opt: 0 },
-  { id: 'p2t10', t: 'Equations about slopes, only the part you will need', h: 4, ph: '02', opt: 0 },
-  { id: 'p2t11', t: 'Convexity: which problems are safe to solve', h: 4, ph: '02', opt: 0 },
-  { id: 'p2t12', t: "Walking downhill: gradient descent and Newton's method", h: 5, ph: '02', opt: 0 },
-  { id: 'p2t13', t: 'A portfolio optimiser you can reuse', h: 6, ph: '02', opt: 0 },
-  { id: 's-describe', t: 'Describing data: histogram, median, percentiles, the bell curve', h: 5, ph: '03', opt: 0 },
-  { id: 's-prob', t: 'Probability from zero: coins, dice and simulation', h: 8, ph: '03', opt: 0 },
-  { id: 'p3t0', t: 'All of Statistics chapters 1 to 3, with simulations', h: 12, ph: '03', opt: 0 },
-  { id: 'p3t1', t: 'Harvard Stat 110, alongside Wasserman', h: 10, ph: '03', opt: 0 },
-  { id: 'p3t2', t: 'All of Statistics chapters 4 and 5: why averages settle down', h: 8, ph: '03', opt: 0 },
-  { id: 'p3t3', t: 'All of Statistics chapters 6 to 8: estimates and how sure you are', h: 12, ph: '03', opt: 0 },
-  { id: 'p3t4', t: 'All of Statistics chapters 9 and 10: testing, and testing many things', h: 10, ph: '03', opt: 0 },
-  { id: 'p3t5', t: 'Regression with real data', h: 10, ph: '03', opt: 0 },
-  { id: 'p3t6', t: 'Time series: does the past predict the future?', h: 12, ph: '03', opt: 0 },
-  { id: 'p3t7', t: 'Volatility models: ARCH and GARCH', h: 8, ph: '03', opt: 0 },
-  { id: 'p3t8', t: 'Optional course: Michigan Statistics with Python, or MIT 18.650', h: 8, ph: '03', opt: 1 },
-  { id: 'p3proj', t: 'Project: Stylized Facts of the Tehran Stock Exchange', h: 12, ph: '03', opt: 0 },
-  { id: 'p4t0', t: "How financial markets work: Shiller's course", h: 10, ph: '04', opt: 0 },
-  { id: 'p4t1', t: 'The things people trade, and how each one pays', h: 8, ph: '04', opt: 0 },
-  { id: 'p4t2', t: 'Tehran market rules, in depth', h: 7, ph: '04', opt: 0 },
-  { id: 'p4t3', t: 'How trading really happens: the order book and costs', h: 6, ph: '04', opt: 0 },
-  { id: 'p4t4', t: 'Return arithmetic, exactly right', h: 5, ph: '04', opt: 0 },
-  { id: 'p4t5', t: 'Code every performance measure from scratch', h: 8, ph: '04', opt: 0 },
-  { id: 'p4t6', t: 'EDHEC course 1: Introduction to Portfolio Construction', h: 12, ph: '04', opt: 0 },
-  { id: 'p4t7', t: 'EDHEC course 2: Advanced Portfolio Construction', h: 12, ph: '04', opt: 0 },
-  { id: 'p4t8', t: 'The list of ways a backtest lies', h: 6, ph: '04', opt: 0 },
-  { id: 'p4t9', t: 'Value at Risk and expected shortfall, three ways', h: 8, ph: '04', opt: 0 },
-  { id: 'p4proj', t: 'Project: Portfolio Construction and Backtest Engine', h: 16, ph: '04', opt: 0 },
-  { id: 'f-option', t: 'Options from zero, with one real Tehran contract', h: 4, ph: '05', opt: 0 },
-  { id: 'f-walk', t: 'Randomness over time: coin-flip walks', h: 4, ph: '05', opt: 0 },
-  { id: 'p5t0', t: 'From random walk to the standard price model', h: 16, ph: '05', opt: 0 },
-  { id: 'p5t1', t: 'Pricing with a tree: the binomial model', h: 10, ph: '05', opt: 0 },
-  { id: 'p5t2', t: 'The Black-Scholes formula and what it assumes', h: 12, ph: '05', opt: 0 },
-  { id: 'p5t3', t: "The Greeks: how an option's price reacts", h: 10, ph: '05', opt: 0 },
-  { id: 'p5t4', t: 'Implied volatility and the smile', h: 8, ph: '05', opt: 0 },
-  { id: 'p5t5', t: 'Pricing by simulation: Monte Carlo done properly', h: 10, ph: '05', opt: 0 },
-  { id: 'p5t6', t: 'Columbia course: Financial Engineering and Risk Management, part 1', h: 12, ph: '05', opt: 0 },
-  { id: 'p5t7', t: 'Bonds and interest rates', h: 6, ph: '05', opt: 0 },
-  { id: 'p5proj', t: 'Project: Options Pricing and Volatility Lab', h: 16, ph: '05', opt: 0 },
-  { id: 'r-factor', t: 'What a factor is, and how to read a research paper', h: 4, ph: '06', opt: 0 },
-  { id: 'p6t0', t: 'Read three real papers', h: 10, ph: '06', opt: 0 },
-  { id: 'p6t1', t: 'Build the research pipeline', h: 10, ph: '06', opt: 0 },
-  { id: 'p6t2', t: 'Measuring whether a signal works', h: 10, ph: '06', opt: 0 },
-  { id: 'p6t3', t: 'Overfitting: when a great backtest is only luck', h: 8, ph: '06', opt: 0 },
-  { id: 'ml0', t: 'Machine learning from zero', h: 6, ph: '06', opt: 0 },
-  { id: 'p6t6', t: 'Optional course if machine learning is new', h: 10, ph: '06', opt: 1 },
-  { id: 'p6t4', t: 'Machine learning on market data, done right', h: 12, ph: '06', opt: 0 },
-  { id: 'p6t5', t: 'A practical machine learning toolkit', h: 10, ph: '06', opt: 0 },
-  { id: 'p6proj', t: 'Project: Cross-Sectional Factor Research on the TSE', h: 18, ph: '06', opt: 0 },
-  { id: 'p7t0', t: 'Polish all five repositories', h: 10, ph: '07', opt: 0 },
-  { id: 'p7t1', t: 'Two research notes as PDFs', h: 10, ph: '07', opt: 0 },
-  { id: 'p7t2', t: 'A one-page CV built around the projects', h: 4, ph: '07', opt: 0 },
-  { id: 'p7t3', t: 'LinkedIn, and the message to Sajad', h: 2, ph: '07', opt: 0 },
-  { id: 'p7t4', t: 'Interview practice: probability puzzles', h: 10, ph: '07', opt: 0 },
-  { id: 'p7t5', t: 'Interview practice: SQL against the clock', h: 5, ph: '07', opt: 0 },
-  { id: 'p7t6', t: 'Interview practice: Python and pandas', h: 8, ph: '07', opt: 0 },
-  { id: 'p7t7', t: 'Explain each project in five minutes', h: 4, ph: '07', opt: 0 },
-  { id: 'p7t8', t: 'Three recorded practice interviews', h: 3, ph: '07', opt: 0 },
+  { day: '2026-12-03', t: 'Master Plan Launch (12 Azar) — 8-day crunch begins; confirm Inventory Midterm anomaly', k: 'info' },
+  { day: '2026-12-05', t: 'Campus Actions: Collect Dr. Abouei Corporate Finance syllabus/quizzes & Stats retake scope', k: 'info' },
+  { day: '2026-12-08', t: 'DUE: Warehouse & Inventory Management HW', k: 'exam' },
+  { day: '2026-12-09', t: 'DUE: All 3 Simulation Projects + Send 12-question Plan C memo to Arash', k: 'exam' },
+  { day: '2026-12-10', t: 'HARD CUTOFF: Research Phase 1 Proposal PDF to Dr. Mehrabian + Weekly Audit (20:30)', k: 'mile' },
+  { day: '2026-12-11', t: 'FLAGGED ANOMALY: Inventory Midterm (Iran Friday! Verify online / Thu 19 or Sat 21 Azar)', k: 'exam' },
+  { day: '2026-12-12', t: 'Primary fallback date for Inventory Midterm', k: 'info' },
+  { day: '2026-12-20', t: 'Midterm: Production Planning (Confirmed Sunday, 29 Azar)', k: 'exam' },
+  { day: '2026-12-21', t: 'End of Azar / Freund Tier-1 floor (Ch. 6, 8, 10–11) + Yalda', k: 'mile' },
+  { day: '2026-12-23', t: 'Holiday: Birth of Imam Ali (deep-work buffer for Freund Ch. 12–13 / DEA)', k: 'info' },
+  { day: '2026-12-24', t: 'Research Gate 2: All DEA & benchmark solvers converge with zero failures', k: 'mile' },
+  { day: '2027-01-06', t: "Kharazmi Classes End + Mab'ath holiday (last class Tue Jan 5) + Research Gate 3 tables", k: 'mile' },
+  { day: '2027-01-07', t: 'Pre-Finals Study Break (Forjeh) begins (Jan 7–15)', k: 'info' },
+  { day: '2027-01-12', t: 'CRITICAL GATE 4: Research 85% Manuscript Freeze (4 days before finals)', k: 'mile' },
+  { day: '2027-01-16', t: 'Kharazmi Fall 1405–1406 Finals Window opens (Jan 16 – Feb 2; Finals Quarantine)', k: 'exam' },
+  { day: '2027-01-17', t: 'Exam: Islamic Revolution of Iran, 08:00–10:00', k: 'exam' },
+  { day: '2027-01-19', t: 'Exam: Principles of Simulation, 10:00–12:00', k: 'exam' },
+  { day: '2027-01-23', t: 'Exam: Industrial Plant Design, 10:00–12:00', k: 'exam' },
+  { day: '2027-01-24', t: "Holiday: Mid-Sha'ban (protected mid-finals recovery / catch-up day)", k: 'info' },
+  { day: '2027-01-30', t: 'Exam: Corporate Finance (Target 20/20), 10:00–12:00', k: 'exam' },
+  { day: '2027-02-01', t: 'Exam: Warehouse and Inventory Management, 10:00–12:00', k: 'exam' },
+  { day: '2027-02-03', t: 'FINAL DELIVERY: Research Phase 2 Paper & GitHub Replication Repo to Dr. Mehrabian', k: 'mile' },
+  { day: '2027-02-11', t: 'Revolution Day & Tehran Spring Internship Wave Launch', k: 'mile' },
+  { day: '2027-03-10', t: 'Eid al-Fitr holidays (Mar 10–11, approx.)', k: 'info' },
+  { day: '2027-03-21', t: 'Nowruz 1406 (2-week break: IELTS & Quant Q2 / Internship sprint)', k: 'info' },
+  { day: '2027-04-15', t: 'Confirm abroad IDP IELTS center via email (Dubai / Istanbul / Yerevan)', k: 'mile' },
+  { day: '2027-06-03', t: 'IELTS Band 7.0+ Target Window opens (Jun 3 – Jul 3, 2027)', k: 'mile' },
+  { day: '2027-08-03', t: '8-Month German Checkpoint: Solid A2+/B1 mock ≥ 70%', k: 'mile' },
+  { day: '2027-12-01', t: 'German B2 Official Exam Ready Window (Nov–Dec 2027)', k: 'mile' },
 ];
 
 export const PHASE_NAME: Record<string, string> = {
-  '00': 'Set the bench',
-  G0: 'Ground zero',
-  '01': 'Python and SQL',
-  '02': 'Maths',
-  '03': 'Statistics',
-  '04': 'Markets and backtests',
-  '05': 'Financial maths',
-  '06': 'Signal research',
-  '07': 'Get hired',
+  B0: 'Verified Banked Baseline (Pre-Dec 3)',
+  F1: 'Freund 8e Tier 1 (Azar Core)',
+  F2: 'Freund 8e Tier 2 (Dey)',
+  F3: 'Freund 8e Tier 3 (Syllabus-Only)',
+  Q2: 'Quant Phase Q2 (Feb–Jul 2027)',
+  Q3: 'Quant Phase Q3 (Aug–Dec 2027)',
 };
 
 export const TASKS: Record<string, TaskDef> = {};
@@ -235,171 +244,325 @@ function addTask(
   QUEUE[track].push(id);
 }
 
-QUANT_RAW.forEach((q) =>
-  addTask('quant', q.id, q.t, q.h, {
-    grp: `Phase ${q.ph}: ${PHASE_NAME[q.ph]}`,
-    ph: q.ph,
-    opt: Boolean(q.opt),
-    link: `${ROADMAP}#t-${q.id}`,
+// =========================================================================
+// 1. QUANT & STATS TRACK (Freund 8e Retake + Zero-Duplication Quant Roadmap)
+// =========================================================================
+(
+  [
+    // Verified Banked Baseline (pre-completed through Dec 2, 2026)
+    ['bank-py-sql', 'Banked: Python, pandas, SQL & warehouse/data workflows', 40, 'B0', false, 'Verified completed prior to Dec 3, 2026.'],
+    ['bank-mit401', 'Banked: MIT 15.401 Finance Theory I core (Intro, PV, Fixed Income, Equities)', 20, 'B0', false, 'Verified completed prior to Dec 3, 2026.'],
+    ['bank-fr15', 'Banked: Freund Mathematical Statistics 8e Chapters 1–5', 30, 'B0', false, 'Verified completed prior to Dec 3, 2026.'],
+
+    // Immediate Dec 3–10 Crunch — Freund Stats
+    ['fr-ch6-a', '[P1] Freund Stats Ch. 6: Gamma/Exp/Chi-Sq/Normal + cross-check 82+10p audited notes', 2, 'F1', false, 'Fri Dec 4 (13 Azar). Exit: remaining Ch. 6 sections mastered.'],
+    ['fr-ch6-b', '[P1] Freund Stats Ch. 6 Finish: Solve 12–15 targeted exercises + preview Ch. 7 CDF', 1.5, 'F1', false, 'Mon Dec 7 (16 Azar). Exit: Ch. 6 Tier-1 floor locked.'],
+    ['fr-ch7-a', '[P1] Freund Stats Ch. 7: 1-variable transformation technique + note check', 1.5, 'F2', false, 'Wed Dec 9 (18 Azar). Trim-eligible if Sim/Inventory overruns.'],
+    ['fr-ch7-b', '[P1] Freund Stats: Ch. 7 selected problems + Ch. 8 preview', 1.5, 'F2', false, 'Thu Dec 10 (19 Azar). Prepares Ch. 8 sprint starting Dec 11.'],
+
+    // Freund 8e Tier 1 Core (Dec 11 – Dec 26)
+    ['fr-ch8', 'Freund 8e Ch. 8: Sampling Distributions (t, chi-square, F, order stats)', 9, 'F1', false, 'Target Dec 11–14. Tier-1 retake core.'],
+    ['fr-ch10', 'Freund 8e Ch. 10: Point Estimation (MLE, Method of Moments, sufficiency, Rao-Blackwell)', 10.5, 'F1', false, 'Target Dec 15–18. Tier-1 retake core.'],
+    ['fr-ch11', 'Freund 8e Ch. 11: Interval Estimation (means, variances, proportions)', 8, 'F1', false, 'Target Dec 19–21 (Yalda Tier-1 floor).'],
+    ['fr-ch12', 'Freund 8e Ch. 12: Hypothesis Testing Theory (Neyman-Pearson, LRT, power)', 9, 'F1', false, 'Target Dec 21–24 (Imam Ali holiday buffer).'],
+    ['fr-ch13', 'Freund 8e Ch. 13: Tests for Means, Variances & Proportions', 8.5, 'F1', false, 'Target Dec 24–26. Completes Tier-1 core.'],
+
+    // Freund 8e Tier 2 (Dey)
+    ['fr-ch7-full', 'Freund 8e Ch. 7 Full: Multi-variable Jacobian & MGF transformation technique', 8, 'F2', false, 'Target Dec 27–30. Tier-2 Dey coverage.'],
+    ['fr-ch14', 'Freund 8e Ch. 14: Regression & Correlation (OLS, inference, prediction intervals)', 8.5, 'F2', false, 'Target Dec 31–Jan 4. Bridges directly into financial econometrics.'],
+
+    // Freund 8e Tier 3 (Deferred / optional unless on syllabus)
+    ['fr-ch9', 'Optional: Freund 8e Ch. 9 Decision Theory (only if on retake syllabus)', 5.5, 'F3', true, 'Deferred unless confirmed on Dr. Abouei / retake syllabus.'],
+    ['fr-ch15', 'Optional: Freund 8e Ch. 15 Analysis of Variance (only if on retake syllabus)', 6.5, 'F3', true, 'Deferred unless confirmed on retake syllabus.'],
+    ['fr-ch16', 'Optional: Freund 8e Ch. 16 Nonparametric Tests (only if on retake syllabus)', 5.5, 'F3', true, 'Deferred unless confirmed on retake syllabus.'],
+
+    // Quant Roadmap Phase Q2 (Feb–Jul 2027)
+    ['q2-mit401', 'Quant Q2: Finish remaining 8 modules of MIT 15.401 Finance Theory I', 24, 'Q2', false, 'Feb–Jul 2027 (zero duplication with Corporate Finance).'],
+    ['q2-sheppard', 'Quant Q2: Kevin Sheppard Python & Financial Econometrics (arch GARCH + linearmodels Fama-MacBeth/Newey-West)', 36, 'Q2', false, 'Feb–Jul 2027. Hands-on TSE & Ken French econometric notebooks.'],
+
+    // Quant Roadmap Phase Q3 (Aug–Dec 2027, 10–15h/wk)
+    ['q3-axler', 'Quant Q3: Axler Linear Algebra Done Right (4e) core proofs & matrix decompositions', 45, 'Q3', false, 'Aug–Dec 2027.'],
+    ['q3-ee364a', 'Quant Q3: Stanford EE364A Convex Optimization (CVXPY) + Boyd Multi-Period Trading', 50, 'Q3', false, 'Aug–Dec 2027. Direct bridge to portfolio optimization.'],
+    ['q3-paleologo', 'Quant Q3: Paleologo Elements of Quantitative Investing (factor risk & alpha construction)', 35, 'Q3', false, 'Aug–Dec 2027.'],
+    ['q3-kellyxiu', 'Quant Q3: Kelly & Xiu Financial Machine Learning (rigorous empirical asset pricing)', 40, 'Q3', false, 'Aug–Dec 2027.'],
+    ['q3-stat110', 'Quant Q3: Harvard Stat 110 & Green Book quant probability interview drills', 35, 'Q3', false, 'Aug–Dec 2027.'],
+  ] as [string, string, number, string, boolean, string][]
+).forEach(([id, title, hours, ph, opt, note]) =>
+  addTask('quant', id, title, hours, {
+    grp: `${PHASE_NAME[ph]}`,
+    ph,
+    opt,
+    note,
   }),
 );
 
+// =========================================================================
+// 2. RESEARCH TRACK (Dr. Mehrabian — Negative-Data RDM+ & Cross-Efficiency DEA)
+// =========================================================================
 (
   [
-    ['scf1', 'Step 1. Pick the user and the decision', 2],
-    ['scf2', 'Step 2. Learn the words of supply chain finance', 8],
-    ['scf3', 'Step 3. Write the data dictionary', 3],
-    ['scf4', 'Step 4. One page for Arash, then meet him', 2],
-    ['scf5', 'Step 5. Five questions, each as a number', 4],
-    ['scf6', 'Step 6. Extend the data, only as needed', 20],
-    ['scf7', 'Step 7. First report, shown to one reader', 10],
-  ] as [string, string, number][]
-).forEach(([id, title, hours], idx) =>
-  addTask('scf', id, title, hours, {
-    grp: idx < 4 ? 'Before the meeting (no code)' : 'After Arash answers on buyer data',
-    link: SCFDOC,
-  }),
+    // Phase 1 Proposal (Immediate Dec 3–10 Hard Cutoff)
+    ['res-p1-gap', '[P0] Research Proposal: Review Memo 5 + Keshav Pass 1 (Murthi 1997, Portela 2004, Lim 2014) & Gap Matrix', 2.5, 'Phase 1: Proposal (Due Thu Dec 10)', 'Thu Dec 3 (12 Azar). Exit: completed 3-paper Gap Matrix.'],
+    ['res-p1-method', '[P0] Research Proposal: Problem Statement, RDM+/Cross-Efficiency DEA vs Sharpe/CVaR/1/N methodology', 3.5, 'Phase 1: Proposal (Due Thu Dec 10)', 'Fri Dec 4 (13 Azar). Exit: clean mathematical specification.'],
+    ['res-p1-data', '[P0] Research Proposal: Verify TSE ticker pipeline (pytse-client/finpy-tse) & Ken French 49 schema', 1.5, 'Phase 1: Proposal (Due Thu Dec 10)', 'Sat Dec 5 (14 Azar). Exit: confirmed downloadable sample tables.'],
+    ['res-p1-draft', '[P0] Research Proposal Full Draft: Abstract, RQ, Data, Empirical Design & 8-Week WBS', 2.5, 'Phase 1: Proposal (Due Thu Dec 10)', 'Sun Dec 6 (15 Azar). Exit: complete continuous draft.'],
+    ['res-p1-audit', '[P0] Research Proposal Self-Audit: Keshav 5 Cs, tighten math notation & clean citations', 2, 'Phase 1: Proposal (Due Thu Dec 10)', 'Tue Dec 8 (17 Azar). Exit: zero notation inconsistencies.'],
+    ['res-p1-final', '[P0] Research Proposal Finalization: Final proofread, export clean PDF & draft Dr. Mehrabian email', 1.5, 'Phase 1: Proposal (Due Thu Dec 10)', 'Wed Dec 9 (18 Azar). Exit: publication-grade PDF ready to send.'],
+    ['res-p1-submit', '[P0] HARD CUTOFF: Deliver finalized Research Phase 1 Proposal PDF to Dr. Mehrabian', 0.25, 'Phase 1: Proposal (Due Thu Dec 10)', 'Thu Dec 10 (19 Azar). Non-negotiable advisor handoff.'],
+
+    // Phase 2 WBS (Dec 11 – Feb 3 Final Delivery)
+    ['res-p2a', 'Research Phase 2A (Dec 11–17): Keshav Pass 2–3 on 8–10 core papers + TSE & Ken French 49 ingestion pipeline', 9.5, 'Phase 2: Paper & Replication Repo (Due Feb 3)', 'Gate: reproducible CSV/Parquet panel ready.'],
+    ['res-p2b', 'Research Phase 2B (Dec 18–24): Code RDM+ DEA LP, Cross-Efficiency, Mean-CVaR, Ledoit-Wolf, Sharpe/Sortino, 1/N in CVXPY/SciPy', 9.5, 'Phase 2: Paper & Replication Repo (Due Feb 3)', 'GATE 2 (Thu Dec 24): All DEA & benchmark solvers converge with zero failures.'],
+    ['res-p2c', 'Research Phase 2C (Dec 25–31): Full walk-forward backtests (24m/36m lookbacks) on TSE + Ken French 49; log all trials for DSR/PBO', 8.5, 'Phase 2: Paper & Replication Repo (Due Feb 3)', 'Exit: complete trial log & out-of-sample return series.'],
+    ['res-p2d', 'Research Phase 2D (Jan 1–7): Bull/drawdown splits, liquidity filters, Newey-West/bootstrap Sharpe tests, cost breakeven curves', 8.5, 'Phase 2: Paper & Replication Repo (Due Feb 3)', 'GATE 3 (Wed Jan 6): Send preliminary Results Pack & tables to Dr. Mehrabian.'],
+    ['res-p2e', 'Research Phase 2E (Jan 8–12 Forjeh): Rapid LaTeX/Overleaf manuscript drafting -> 85% Freeze', 12, 'Phase 2: Paper & Replication Repo (Due Feb 3)', 'CRITICAL GATE 4 (Tue Jan 12): 85% Manuscript Freeze 4 days before finals.'],
+    ['res-p2-quar', 'Research Finals Quarantine (Jan 13–Feb 2): Collect advisor comments async; light edits on Sun Jan 24 holiday only', 2, 'Phase 2: Paper & Replication Repo (Due Feb 3)', 'Zero research coding during Kharazmi finals window.'],
+    ['res-p2f', 'Research Phase 2F (Feb 2–3): Final polish, publish GitHub replication repo & submit Final PDF to Dr. Mehrabian', 5, 'Phase 2: Paper & Replication Repo (Due Feb 3)', 'FINAL DELIVERY: Wed Feb 3, 2027 (14 Bahman).'],
+  ] as [string, string, number, string, string][]
+).forEach(([id, title, hours, grp, note]) => addTask('res', id, title, hours, { grp, note }));
+
+// =========================================================================
+// 3. PLAN C TRACK (Iran–China Trade Financing with Arash — Capped <=2.5h/wk)
+// =========================================================================
+(
+  [
+    ['planc-draft', '[P2] Plan C: Draft 12-question deal-scoping memo for Arash', 0.5, 'Stage-Gate 1: Scoping (Zero Capital)', 'Thu Dec 3 (12 Azar). Trim-eligible if P0 blocks run long.'],
+    ['planc-excel', '[P2] Plan C: Build FX-spread & landed-cost Excel skeleton (300k vs 198k Toman sensitivity)', 1, 'Stage-Gate 1: Scoping (Zero Capital)', 'Mon Dec 7 (16 Azar). Models parallel vs NIMA FX spread.'],
+    ['planc-send', '[P2] Plan C: Send structured 12-question deal-scoping memo to Arash', 1, 'Stage-Gate 1: Scoping (Zero Capital)', 'Wed Dec 9 (18 Azar). Hard gate before any further work.'],
+    ['planc-vet', 'Plan C Stage-Gate 2: Review Arash written Q1–12 answers & vet contract/collateral with commercial attorney', 6, 'Stage-Gate 2: Legal & Sharia Vetting', 'Capped <=2.5h/wk. Zero personal capital deployed before legal sign-off.'],
+    ['planc-pilot', 'Plan C Stage-Gate 3: Small verified micro-pilot settlement review (only if Stage-Gate 2 passes)', 10, 'Stage-Gate 3: Micro-Pilot', 'Proceed strictly after written terms & collateral verification.'],
+  ] as [string, string, number, string, string][]
+).forEach(([id, title, hours, grp, note]) =>
+  addTask('scf', id, title, hours, { grp, note, link: SCFDOC }),
 );
 
+// =========================================================================
+// 4. LANGUAGES TRACK (Internal slot 'ai' — IELTS 7.0+ & German B2; AI/GRE Purged)
+// =========================================================================
 (
   [
-    ['res-read', 'Read "How to Read a Paper" (Keshav) and set up Zotero', 1.5, 'Get ready'],
-    ['res-p24', "Read Dr. Mehrabian's 2024 paper (Mean-CVaR with a cardinality limit), first pass", 2, 'Get ready'],
-    ['res-p22', 'Read his 2022 paper (risk-to-return in efficient portfolios), first pass', 2, 'Get ready'],
-    ['res-mv', 'Markowitz mean-variance: the idea and one small example', 3, 'Get ready'],
-    ['res-cvar', 'CVaR and the cardinality limit: the idea (Rockafellar and Uryasev)', 3, 'Get ready'],
-    ['res-idea', 'Write the idea and the gap in one paragraph', 2, 'The proposal'],
-    ['res-prop', 'Draft the two-page proposal', 4, 'The proposal'],
-    ['res-email', 'Email Dr. Mehrabian and ask for a 15-minute meeting', 1, 'The proposal'],
-    ['res-meet', 'Prepare for the meeting, and meet', 2, 'After the email'],
-    ['res-dea', 'DEA: the CCR and BCC models', 5, 'After the email'],
-    ['res-toy', 'Try it small: a Mean-CVaR portfolio of 10 Tehran stocks in cvxpy', 4, 'After the email'],
-    ['res-revise', 'Fix the proposal and the timeline after the meeting', 3, 'After the email'],
-    ['res-work', 'The paper itself, if he agrees: data, model, test, writing', 60, 'The paper'],
-  ] as [string, string, number, string][]
-).forEach(([id, title, hours, grp]) => addTask('res', id, title, hours, { grp }));
+    // Immediate Dec 3–10 Crunch — IELTS & German Launch
+    ['ielts-d1', '[P1] IELTS: 10-sentence GRA diagnostic rewrite targeting recurring grammar errors', 0.5, 'IELTS Phase I1 (Dec–Jan · Error Extinction)', 'Thu Dec 3 (12 Azar). Target: EFSR >= 60%.'],
+    ['ielts-d2', '[P1] IELTS: Timed 20m Task 2 body paragraph + 15m recorded Speaking Part 2 + EFSR count', 0.75, 'IELTS Phase I1 (Dec–Jan · Error Extinction)', 'Fri Dec 4 (13 Azar). Log error-free sentence ratio.'],
+    ['ger-d2', '[P2] German A1 Launch: Sounds, umlauts, sein/haben (DW Nicos Weg Ep. 1–2)', 0.5, 'German Phase G1 (Dec–Feb · A1.1 Survival)', 'Fri Dec 4 (13 Azar).'],
+    ['lang-com-d3', '[Commute] Commute Audio: German A1 audio (25m) + IELTS academic collocation/shadowing (20m)', 0.75, 'IELTS Phase I1 (Dec–Jan · Error Extinction)', 'Sat Dec 5 (14 Azar). Uses 5h/wk commute envelope.'],
+    ['lang-com-d4', '[Commute] Commute Audio: German A1 phrases + IELTS Speaking cue-card rehearsal', 0.75, 'IELTS Phase I1 (Dec–Jan · Error Extinction)', 'Sun Dec 6 (15 Azar).'],
+    ['lang-com-d6', '[Commute] Commute Audio: German A1 vocab + IELTS shadowing', 0.75, 'IELTS Phase I1 (Dec–Jan · Error Extinction)', 'Tue Dec 8 (17 Azar).'],
+    ['ielts-d7', '[P1] IELTS: Timed Task 1/2 paragraph rewrite + 15m recorded Speaking cue card', 0.75, 'IELTS Phase I1 (Dec–Jan · Error Extinction)', 'Wed Dec 9 (18 Azar).'],
+    ['ger-d8', '[P2] German A1 Desk: V2 word-order rule, present verbs, 20 nouns with articles (der/die/das)', 0.75, 'German Phase G1 (Dec–Feb · A1.1 Survival)', 'Thu Dec 10 (19 Azar).'],
 
-const AI_WEEKS = [
-  "Roadmap, core ideas, and the AI engineer's role",
-  'Maths by intuition: vectors, matrices, probability, statistics',
-  'Machine learning basics: data, loss, gradient descent',
-  'Neural networks and backpropagation',
-  'How large language models work: tokens, embeddings, the transformer',
-  'Lab 1: build a small GPT from scratch',
-  'Lab 2 and Project 0: train a small model on Persian text',
-  'The life of an LLM: pre-training to reasoning models',
-  'Engineering basics: terminal, JSON, APIs, Git, Docker',
-  'Engineering basics 2: Python scripts, debugging, tests',
-  'Reading a research paper: first paper critique',
-  'Term 1 review and midterm 1',
-  'Prompt engineering: the principles',
-  'Advanced prompting and reasoning models',
-  'APIs 1: messages, parameters, cost, streaming',
-  'APIs 2: structured output, tools, caching, batch',
-  'Software engineering for LLM systems: tests, CI, versions',
-  'Product design and user experience for AI',
-  'No-code tools and mini-project 1',
-  'Embeddings, semantic search, vector databases',
-  'RAG: chunking, hybrid retrieval, reranking',
-  'Statistics for evaluation',
-  'Advanced RAG and mini-project 2',
-  'Term 2 review and midterm 2',
-  'Agents: basics and workflow patterns',
-  'Tool design and MCP',
-  'Advanced agents: memory, planning, many agents',
-  'Coding agents',
-  'Agent safety and the agent project',
-  'Evals: data, metrics, LLM as judge',
-  'Observability, security and safety',
-  'Images, audio and speech',
-  'Law, ethics and AI governance',
-  'Fine-tuning: when and how',
-  'Open-weight models',
-  'Term 3 review, exam 3, capstone proposal',
-  'LoRA lab and Project 4',
-  'Local AI 1: hardware and quantisation',
-  'Inside inference: batching, KV cache',
-  'Local AI 2: Ollama, llama.cpp, local RAG',
-  'Local AI 3: serving with vLLM and Docker',
-  'Data engineering and privacy',
-  'System design at scale',
-  'Production architecture and LLMOps',
-  'Capstone build 1',
-  'Capstone build 2',
-  'Capstone build 3: evaluation and red team',
-  'Term 4 review and final exam',
-  'Capstone report',
-  'Capstone defence',
-  'Portfolio and interview practice',
-  'Year review and the next 90 days',
-];
-const AI_SHORT: Record<number, number> = { 2: 4, 9: 3, 10: 3 };
+    // IELTS Phases I2–I4 (Feb – Jul 2027, 350–400h total)
+    ['ielts-i2', 'IELTS Phase I2 (Feb–Mar, 11.5h/wk): 6-step writing rewrite loop + Speaking Part 2 fluency -> EFSR >= 70%', 75, 'IELTS Phases I2–I4 (Target Band 7.0+ by Jul 2027)', 'Feb–Mar 2027. Sustainable 34h/wk regime.'],
+    ['ielts-idp', 'IELTS Logistics Gate (by Apr 2027): Email & confirm abroad IDP test center (Dubai / Istanbul / Yerevan)', 2, 'IELTS Phases I2–I4 (Target Band 7.0+ by Jul 2027)', 'Book early to lock June/July 2027 slot.'],
+    ['ielts-i3', 'IELTS Phase I3 (Apr–May, 11.5h/wk): 12 externally graded scripts + 8 full speaking mocks -> Band >= 7.0', 95, 'IELTS Phases I2–I4 (Target Band 7.0+ by Jul 2027)', 'Apr–May 2027.'],
+    ['ielts-i4', 'IELTS Phase I4 (Jun–Jul, 12–15h/wk): 4 full timed mocks + Official IELTS Band 7.0+ Exam abroad', 60, 'IELTS Phases I2–I4 (Target Band 7.0+ by Jul 2027)', 'Target window: Jun 3 – Jul 3, 2027.'],
 
-AI_WEEKS.forEach((title, i) => {
-  const n = i + 1;
-  const term = n <= 12 ? 1 : n <= 24 ? 2 : n <= 36 ? 3 : 4;
-  addTask('ai', `ai${n}`, `Week ${n}. ${title}`, AI_SHORT[n] || 11, {
-    grp: `Term ${term}`,
-    link: `${AICOURSE}#week-${n}`,
-    note: AI_SHORT[n] ? 'You already know most of this. Skim it.' : '',
-  });
-});
+    // German Phases G2–G4 (Mar – Dec 2027, 600–800h total)
+    ['ger-g2', 'German Phase G2 (Mar–Jun, 6h/wk): Complete A1 -> Solid A2 + Goethe A1/A2 mock exams', 100, 'German Phases G2–G4 (B1 Aug 2027 -> B2 Nov–Dec 2027)', 'Mar–Jun 2027 alongside Spring term.'],
+    ['ger-g3', 'German Phase G3 (Jul–Aug Summer Surge, 24–28h/wk): Intensive B1 immersion -> Aug 3 A2+/B1 mock >= 70%', 210, 'German Phases G2–G4 (B1 Aug 2027 -> B2 Nov–Dec 2027)', '8-Month Checkpoint: Tue Aug 3, 2027.'],
+    ['ger-g4', 'German Phase G4 (Sep–Dec, 18–20h/wk): Full B2 mastery + verify TestDaF Tehran / abroad Goethe/ÖSD B2 3m prior', 290, 'German Phases G2–G4 (B1 Aug 2027 -> B2 Nov–Dec 2027)', 'Target: Official B2 Ready Nov–Dec 2027.'],
+  ] as [string, string, number, string, string][]
+).forEach(([id, title, hours, grp, note]) => addTask('ai', id, title, hours, { grp, note }));
 
+// =========================================================================
+// 5. CAREER TRACK (Weekly Audit, 3 Iran-Native GitHub Artifacts, Tehran Internships, SEO)
+// =========================================================================
 (
   [
-    ['c6', "Read what the finance professor's firm does, and write five lines on it", 1, 1, 'The finance professor'],
-    ['c3', 'CV, one page, first version', 2, 2, 'Public work'],
-    ['c7', 'Talk to the finance professor once: one real question about markets', 0.5, 4, 'The finance professor'],
-    ['c2', 'One-page market note on a Tehran stock, to show him', 4, 5, 'The finance professor'],
-    ['c4', 'Ask the finance professor about the internship, with the note and the CV', 1, 9, 'The finance professor'],
-    ['c8', 'CV, second version: add the SCF report and the proposal', 1, 19, 'Public work'],
-    ['c5', 'Short message to Sajad: what I built, and what to focus on next', 0.5, 19, 'Public work'],
-  ] as [string, string, number, number, string][]
-).forEach(([id, title, hours, minW, grp]) => addTask('career', id, title, hours, { minW, grp }));
+    ['car-audit1', '[P0] Weekly Audit & Re-Plan Ritual (20:30–21:15): Log planned vs actual hours, update ledger, lock Wk 2 Golestan slots', 0.75, 9, 'Weekly Governance', 'Thu Dec 10 (19 Azar). Repeats every Thursday evening.'],
+    ['car-gh1', 'GitHub Artifact 1: Codal & TSETMC Fundamental Valuation Workbook (198k vs 300k FX sensitivity)', 8, 12, '3 Iran-Native GitHub Artifacts', 'Showcase for Dr. Abouei & Tehran buy-side/IB applications.'],
+    ['car-gh2', 'GitHub Artifact 2: Publish Dr. Mehrabian Empirical DEA Paper Replication Repo (clean README & notebooks)', 4, 18, '3 Iran-Native GitHub Artifacts', 'Ships with Research Phase 2 final delivery (Wed Feb 3, 2027).'],
+    ['car-gh3', 'GitHub Artifact 3: Tehran Fixed-Income & Gold ETF (Gohar/Ayar) Inflation-Hedge Dashboard', 8, 19, '3 Iran-Native GitHub Artifacts', 'Targets Tehran asset managers & brokerage research desks.'],
+    ['car-intern-wave', 'Tehran Internship Wave (Mid-Bahman / Feb 2027): Apply to Kian, Mofid, Agah, Saman (check exemption), Lotus Parsian & Amin/Tamadon/Novin via Dr. Abouei, Charisma/Firoozeh/Eghtesad Bidar (fallback Tadbir Pardaz/Mabna)', 10, 19, 'Tehran Capital Market Internships', 'Launch around Thu Feb 11 (22 Bahman) with CV + 3 GitHub repos.'],
+    ['car-seo', 'SEO Capital Market Principles Exam Prep: Self-study 1405 two-volume prep books / Ariana Ghalam (Bahman–Esfand)', 24, 19, 'Capital Market Credentials', 'Strengthens Tehran brokerage, IB & asset-management placement.'],
+  ] as [string, string, number, number, string, string][]
+).forEach(([id, title, hours, minW, grp, note]) =>
+  addTask('career', id, title, hours, { minW, grp, note }),
+);
 
+// =========================================================================
+// 6. UNIVERSITY TRACK (Courses + Concrete Fall 1405–1406 Deliverables)
+// =========================================================================
 export const UNI: [string, string, string][] = [
-  ['uni-cf', 'Corporate Finance', 'مالی شرکتی'],
-  ['uni-sim', 'Principles of Simulation', 'اصول شبیه‌سازی'],
-  ['uni-plant', 'Industrial Plant Design', 'طراحی ایجاد صنایع'],
-  ['uni-inv', 'Warehouse and Inventory Management', 'مبانی مدیریت انبار و موجودی'],
-  ['uni-pp', 'Production Planning', 'برنامه‌ریزی تولید'],
+  ['uni-cf', 'Corporate Finance (Dr. Abouei — Target 20/20)', 'مالی شرکتی'],
+  ['uni-sim', 'Principles of Simulation (3 Projects due Dec 9)', 'اصول شبیه‌سازی'],
+  ['uni-plant', 'Industrial Plant Design + Solar Project Fund', 'طراحی ایجاد صنایع'],
+  ['uni-inv', 'Warehouse & Inventory Management (HW Dec 8, Midterm ~Dec 11)', 'مبانی مدیریت انبار و موجودی'],
+  ['uni-pp', 'Production Planning (Midterm Sun Dec 20)', 'برنامه‌ریزی تولید'],
   ['uni-micro', 'Microeconomics', 'اقتصاد خرد'],
   ['uni-rev', 'Islamic Revolution of Iran', 'انقلاب اسلامی ایران'],
-  ['uni-spring', 'Later terms (courses not chosen yet)', ''],
+  ['uni-phys2', 'Physics 2 Lab (Same-day reports, <=1h/wk)', 'آزمایشگاه فیزیک ۲'],
+  ['uni-spring', 'Spring 1406 Courses (15–16h/wk steady state)', 'دروس نیمسال بهار'],
 ];
 
 UNI.forEach(([id, title, fa]) => {
   TASKS[id] = { id, t: title, fa, track: 'uni', h: 0, grp: 'Courses' };
 });
 
+export const UNI_DELIVERABLES: {
+  id: string;
+  t: string;
+  h: number;
+  grp: string;
+  note: string;
+}[] = [
+  // Dec 3–10 Crunch Deliverables
+  { id: 'u-inv-anom', t: '[P0] Verify Inventory Midterm anomaly (Fri 20 Azar vs Thu 19 / Sat 21) via Telegram/LMS', h: 0.25, grp: 'Dec 3–10 Crunch Deliverables', note: 'Thu Dec 3 (12 Azar). Immediate check.' },
+  { id: 'u-sim1', t: '[P0] Simulation Project 1: Audit all 3 prompts, setup software & complete Project 1', h: 2, grp: 'Dec 3–10 Crunch Deliverables', note: 'Thu Dec 3 (12 Azar). 7.25h total budget across all 3 projects.' },
+  { id: 'u-inv-hw1', t: '[P0] Inventory HW Part 1: Read problem set, derive equations & solve Part 1', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Thu Dec 3 (12 Azar). Due Tue Dec 8.' },
+  { id: 'u-ind-d1', t: '[P1] Industrial Plant Design Session 1: Map Prof. Sabt slides & Solar Fund into weekly deliverables', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Thu Dec 3 (12 Azar).' },
+  { id: 'u-sim23', t: '[P0] Simulation Projects 2 & 3: Finish Project 2 completely & build core model for Project 3', h: 2.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Fri Dec 4 (13 Azar).' },
+  { id: 'u-ind-d2', t: '[P1] Industrial Design: Forecasting & location calculations block', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Fri Dec 4 (13 Azar).' },
+  { id: 'u-campus', t: '[P0] Campus Actions: Collect Dr. Abouei CorpFin syllabus/quizzes, Stats retake scope, Golestan amendment & Saman eligibility', h: 0.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Sat Dec 5 (14 Azar).' },
+  { id: 'u-inv-hw2', t: '[P0] Inventory HW Part 2: Complete, verify calculations & format PDF (3 days early!)', h: 2, grp: 'Dec 3–10 Crunch Deliverables', note: 'Sat Dec 5 (14 Azar). 3-day safety buffer before Tue Dec 8.' },
+  { id: 'u-cf-d3', t: '[P0] Corporate Finance 20/20: Post-class consolidation + worked valuation/WACC problems', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Sat Dec 5 (14 Azar).' },
+  { id: 'u-ind-d3', t: '[P1] Industrial Design: Daily deliverable block (Sat Dec 5)', h: 1, grp: 'Dec 3–10 Crunch Deliverables', note: 'Sat Dec 5 (14 Azar).' },
+  { id: 'u-sim3', t: '[P0] Simulation Project 3: Finish Project 3, run replication & sensitivity checks', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Sun Dec 6 (15 Azar).' },
+  { id: 'u-ind-d4', t: '[P1] Industrial Design: Daily deliverable block (Sun Dec 6)', h: 1, grp: 'Dec 3–10 Crunch Deliverables', note: 'Sun Dec 6 (15 Azar).' },
+  { id: 'u-pp-d4', t: '[P1] Production Planning: Same-day lecture consolidation (prevents 29 Azar cram)', h: 0.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Sun Dec 6 (15 Azar).' },
+  { id: 'u-inv-mt1', t: '[P0] Inventory Midterm Prep Block 1: EOQ, quantity discounts, ROP, safety-stock formula sheet', h: 2, grp: 'Dec 3–10 Crunch Deliverables', note: 'Mon Dec 7 (16 Azar).' },
+  { id: 'u-cf-d5', t: '[P0] Corporate Finance 20/20: Practice problem set + quiz formula sheet', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Mon Dec 7 (16 Azar).' },
+  { id: 'u-sim-qa', t: '[P0] Simulation Final QA: Format plots, tables & zip/PDF package for all 3 projects (2 days early)', h: 1, grp: 'Dec 3–10 Crunch Deliverables', note: 'Mon Dec 7 (16 Azar).' },
+  { id: 'u-ind-d5', t: '[P1] Industrial Design: Daily deliverable block (Mon Dec 7)', h: 1, grp: 'Dec 3–10 Crunch Deliverables', note: 'Mon Dec 7 (16 Azar).' },
+  { id: 'u-inv-hwchk', t: '[P0] Inventory HW Final Check: Proofread & print/upload check for Tue Dec 8 submission', h: 0.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Mon Dec 7 (16 Azar).' },
+  { id: 'u-inv-sub', t: '[P0] SUBMIT Inventory HW + Verify receipt', h: 0.25, grp: 'Dec 3–10 Crunch Deliverables', note: 'Tue Dec 8 (17 Azar). Hard deadline.' },
+  { id: 'u-inv-mt2', t: '[P0] Inventory Midterm Prep Block 2: Stochastic models, newsvendor/service-level & past exams', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Tue Dec 8 (17 Azar).' },
+  { id: 'u-cf-d6', t: '[P0] Corporate Finance 20/20: Pre-class reading & worked examples', h: 1, grp: 'Dec 3–10 Crunch Deliverables', note: 'Tue Dec 8 (17 Azar).' },
+  { id: 'u-ind-d6', t: '[P1] Industrial Design: Daily deliverable block (Tue Dec 8)', h: 1, grp: 'Dec 3–10 Crunch Deliverables', note: 'Tue Dec 8 (17 Azar).' },
+  { id: 'u-sim-sub', t: '[P0] SUBMIT All 3 Simulation Projects & verify upload/receipt', h: 0.25, grp: 'Dec 3–10 Crunch Deliverables', note: 'Wed Dec 9 (18 Azar). Hard deadline.' },
+  { id: 'u-inv-mt3', t: '[P0] Inventory Midterm Prep Block 3: Timed 90-min mock exam + error drill', h: 2, grp: 'Dec 3–10 Crunch Deliverables', note: 'Wed Dec 9 (18 Azar).' },
+  { id: 'u-ind-d7', t: '[P1] Industrial Design: Feasibility/financial modeling block (Wed Dec 9)', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Wed Dec 9 (18 Azar).' },
+  { id: 'u-inv-mt4', t: '[P0] Inventory Midterm Final Review: Light formula sheet & mistake-log review', h: 2, grp: 'Dec 3–10 Crunch Deliverables', note: 'Thu Dec 10 (19 Azar). Final prep before Fri/Sat midterm.' },
+  { id: 'u-cf-d8', t: '[P0] Corporate Finance 20/20: Weekly synthesis + quiz simulation', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Thu Dec 10 (19 Azar).' },
+  { id: 'u-ind-d8', t: '[P1] Industrial Design: Weekly milestone consolidation (Thu Dec 10)', h: 1.5, grp: 'Dec 3–10 Crunch Deliverables', note: 'Thu Dec 10 (19 Azar).' },
+
+  // Post-Dec 10 Winter Midterms & Finals Milestones
+  { id: 'u-pp-mt', t: 'Production Planning Midterm Sprint (Dec 12–19) -> Confirmed Midterm Sun Dec 20 (29 Azar)', h: 6, grp: 'Winter Midterms & Finals (Dec 11 – Feb 2)', note: 'MRP, aggregate planning & scheduling past papers.' },
+  { id: 'u-ind-freeze', t: 'Industrial Plant Design + Solar Project Fund feasibility report freeze (pre-Tue Jan 5)', h: 12, grp: 'Winter Midterms & Finals (Dec 11 – Feb 2)', note: 'Complete before last effective class Tue Jan 5.' },
+  { id: 'u-forjeh', t: 'Forjeh Past-Paper Mocks (Jan 7–15): Corporate Finance 20/20, Simulation, Inventory, Micro & Revolution', h: 18, grp: 'Winter Midterms & Finals (Dec 11 – Feb 2)', note: 'Islamic Revolution: commute flashcards + 4h pass 48h pre-exam.' },
+];
+
+UNI_DELIVERABLES.forEach((d) => {
+  TASKS[d.id] = { id: d.id, t: d.t, h: d.h, track: 'uni', grp: d.grp, note: d.note };
+});
+
 export function uniShape(w: number): Record<string, number> {
   if (w >= 1 && w <= 8)
-    return { 'uni-cf': 1.5, 'uni-sim': 0.75, 'uni-pp': 0.5, 'uni-inv': 0.5, 'uni-micro': 0.5, 'uni-plant': 0.25 };
-  if (w >= 9 && w <= 14)
-    return { 'uni-cf': 1.5, 'uni-sim': 1, 'uni-pp': 0.75, 'uni-inv': 0.75, 'uni-micro': 0.5, 'uni-plant': 0.5 };
-  if (w === 15) return { 'uni-rev': 4, 'uni-sim': 6, 'uni-plant': 3 };
-  if (w === 16) return { 'uni-rev': 1, 'uni-sim': 4, 'uni-plant': 5, 'uni-cf': 3 };
-  if (w === 17) return { 'uni-cf': 8, 'uni-inv': 3, 'uni-pp': 2 };
-  if (w === 18) return { 'uni-inv': 5, 'uni-pp': 3, 'uni-micro': 5 };
+    return { 'uni-cf': 4, 'uni-sim': 2.5, 'uni-pp': 2, 'uni-inv': 2, 'uni-plant': 2, 'uni-micro': 1, 'uni-phys2': 0.5 };
+  if (w >= 9 && w <= 11)
+    return { 'uni-cf': 4.5, 'uni-plant': 5, 'uni-pp': 3.5, 'uni-inv': 1, 'uni-sim': 1, 'uni-micro': 0.75, 'uni-phys2': 0.75 };
+  if (w >= 12 && w <= 14)
+    return { 'uni-cf': 5.5, 'uni-plant': 4.5, 'uni-pp': 3, 'uni-inv': 2.5, 'uni-sim': 1.5, 'uni-micro': 1, 'uni-phys2': 0.5 };
+  if (w === 15) return { 'uni-cf': 5, 'uni-sim': 4, 'uni-plant': 4, 'uni-inv': 2.5, 'uni-rev': 2, 'uni-micro': 1.5 };
+  if (w === 16) return { 'uni-rev': 4, 'uni-sim': 8, 'uni-plant': 8, 'uni-cf': 4, 'uni-inv': 3 };
+  if (w === 17) return { 'uni-cf': 11, 'uni-inv': 7, 'uni-pp': 5, 'uni-micro': 4 };
+  if (w === 18) return { 'uni-inv': 10, 'uni-pp': 8, 'uni-micro': 9 };
   return { 'uni-spring': 1 };
 }
 
-export const BASE_DONE: string[] = [
-  'z-terminal',
-  'p0t1',
-  'p0t2',
-  'p0t3',
-  'p0t4',
-  'p1t6',
-  'p1t7',
-  'p1proj',
-];
+// =========================================================================
+// 7. DEFAULT DEC 3–10 SCHEDULE (Pre-pinned into Week 9 & Week 10 Controller)
+// =========================================================================
+export const DEFAULT_MASTER_SLICES: TaskSlicesMap = {
+  // Week 9 (Thu Dec 3 – Fri Dec 4)
+  'res-p1-gap': { 9: 2.5 },
+  'planc-draft': { 9: 0.5 },
+  'ielts-d1': { 9: 0.5 },
+  'res-p1-method': { 9: 3.5 },
+  'fr-ch6-a': { 9: 2 },
+  'ielts-d2': { 9: 0.75 },
+  'ger-d2': { 9: 0.5 },
 
-export const BASE_PRIOR: Record<string, number> = {
-  p1t8: 9,
-  p1t9: 1,
-  p1t0: 3,
+  // Week 10 (Sat Dec 5 – Thu Dec 10)
+  'res-p1-data': { 10: 1.5 },
+  'lang-com-d3': { 10: 0.75 },
+  'res-p1-draft': { 10: 2.5 },
+  'lang-com-d4': { 10: 0.75 },
+  'fr-ch6-b': { 10: 1.5 },
+  'planc-excel': { 10: 1 },
+  'res-p1-audit': { 10: 2 },
+  'lang-com-d6': { 10: 0.75 },
+  'res-p1-final': { 10: 1.5 },
+  'fr-ch7-a': { 10: 1.5 },
+  'planc-send': { 10: 1 },
+  'ielts-d7': { 10: 0.75 },
+  'res-p1-submit': { 10: 0.25 },
+  'fr-ch7-b': { 10: 1.5 },
+  'ger-d8': { 10: 0.75 },
+  'car-audit1': { 10: 0.75 },
 };
+
+export const DEFAULT_MASTER_WEEK_PLANS: WeekDayPlansMap = {
+  // Week 9 (Sat Nov 28 – Fri Dec 4): Thu Dec 3 & Fri Dec 4 crunch days
+  '2026-11-28': {
+    // Thu Dec 3 (8.50h desk)
+    'u-inv-anom': '2026-12-03',
+    'u-sim1': '2026-12-03',
+    'res-p1-gap': '2026-12-03',
+    'u-inv-hw1': '2026-12-03',
+    'u-ind-d1': '2026-12-03',
+    'planc-draft': '2026-12-03',
+    'ielts-d1': '2026-12-03',
+    // Fri Dec 4 (10.75h desk)
+    'res-p1-method': '2026-12-04',
+    'u-sim23': '2026-12-04',
+    'fr-ch6-a': '2026-12-04',
+    'u-ind-d2': '2026-12-04',
+    'ielts-d2': '2026-12-04',
+    'ger-d2': '2026-12-04',
+  },
+  // Week 10 (Sat Dec 5 – Fri Dec 11): Sat Dec 5 .. Thu Dec 10 crunch days
+  '2026-12-05': {
+    // Sat Dec 5 (6.75h)
+    'u-campus': '2026-12-05',
+    'u-inv-hw2': '2026-12-05',
+    'u-cf-d3': '2026-12-05',
+    'res-p1-data': '2026-12-05',
+    'u-ind-d3': '2026-12-05',
+    'lang-com-d3': '2026-12-05',
+    // Sun Dec 6 (6.25h)
+    'res-p1-draft': '2026-12-06',
+    'u-sim3': '2026-12-06',
+    'u-ind-d4': '2026-12-06',
+    'u-pp-d4': '2026-12-06',
+    'lang-com-d4': '2026-12-06',
+    // Mon Dec 7 (8.50h)
+    'u-inv-mt1': '2026-12-07',
+    'u-cf-d5': '2026-12-07',
+    'fr-ch6-b': '2026-12-07',
+    'u-sim-qa': '2026-12-07',
+    'u-ind-d5': '2026-12-07',
+    'planc-excel': '2026-12-07',
+    'u-inv-hwchk': '2026-12-07',
+    // Tue Dec 8 (6.25h)
+    'u-inv-sub': '2026-12-08',
+    'res-p1-audit': '2026-12-08',
+    'u-inv-mt2': '2026-12-08',
+    'u-cf-d6': '2026-12-08',
+    'u-ind-d6': '2026-12-08',
+    'lang-com-d6': '2026-12-08',
+    // Wed Dec 9 (8.50h)
+    'u-sim-sub': '2026-12-09',
+    'u-inv-mt3': '2026-12-09',
+    'res-p1-final': '2026-12-09',
+    'fr-ch7-a': '2026-12-09',
+    'u-ind-d7': '2026-12-09',
+    'planc-send': '2026-12-09',
+    'ielts-d7': '2026-12-09',
+    // Thu Dec 10 (8.00h)
+    'res-p1-submit': '2026-12-10',
+    'u-inv-mt4': '2026-12-10',
+    'u-cf-d8': '2026-12-10',
+    'fr-ch7-b': '2026-12-10',
+    'u-ind-d8': '2026-12-10',
+    'ger-d8': '2026-12-10',
+    'car-audit1': '2026-12-10',
+  },
+};
+
+export const BASE_DONE: string[] = ['bank-py-sql', 'bank-mit401', 'bank-fr15'];
+
+export const BASE_PRIOR: Record<string, number> = {};
 
 export function baseProgress(): LedgerProgress {
   return {
@@ -409,32 +572,38 @@ export function baseProgress(): LedgerProgress {
 }
 
 export const MILES: MilestoneDef[] = [
-  { h: 1, t: 'The project repos are on GitHub', ids: ['p0t0'] },
-  { h: 1, t: 'Ground zero finished: you know the market words', ph: 'G0' },
-  { h: 1, t: 'SCF: one page for Arash, and the meeting', ids: ['scf4'] },
-  { h: 1, t: 'Proposal emailed to Dr. Mehrabian', ids: ['res-email'] },
-  { h: 1, t: 'Asked the finance professor about the internship', ids: ['c4'] },
-  { h: 1, t: 'Autumn exams passed', fixed: 18 },
-  { h: 2, t: 'Quant Phase 01 finished: pandas, SQL, clean code', ph: '01' },
-  { h: 2, t: 'SCF: first report read by one real reader', ids: ['scf7'] },
-  { h: 2, t: 'Research: toy model run and proposal fixed after the meeting', ids: ['res-revise'] },
-  { h: 2, t: 'Six-month review and a new plan', fixed: 26 },
-  { h: 3, t: 'AI course Term 1 finished: a small language model built', ids: ['ai12'] },
-  { h: 3, t: 'Quant CV gate: Project 3 shipped. Write to Sajad', ids: ['p4proj'] },
+  // Horizon 1: Winter Crunch & Finals (Dec 2026 – Feb 2027)
+  { h: 1, t: 'Research Phase 1 Proposal PDF delivered to Dr. Mehrabian (Thu Dec 10)', ids: ['res-p1-submit'] },
+  { h: 1, t: 'Plan C 12-question scoping memo sent to Arash (Wed Dec 9)', ids: ['planc-send'] },
+  { h: 1, t: 'Freund 8e Tier-1 Core completed (Ch. 6, 8, 10–13)', ph: 'F1' },
+  { h: 1, t: 'Research Gate 2: All DEA & benchmark solvers converge (Thu Dec 24)', ids: ['res-p2b'] },
+  { h: 1, t: 'CRITICAL GATE 4: Research 85% Manuscript Freeze (Tue Jan 12)', ids: ['res-p2e'] },
+  { h: 1, t: 'Kharazmi Fall 1405–1406 Finals Window & Research Final PDF (Feb 3)', ids: ['res-p2f'] },
+
+  // Horizon 2: Spring & IELTS 7.0+ (Feb – Jul 2027)
+  { h: 2, t: 'Tehran Spring Internship Wave & 3 Iran-Native GitHub Artifacts shipped', ids: ['car-gh1', 'car-gh2', 'car-gh3', 'car-intern-wave'] },
+  { h: 2, t: 'SEO Capital Market Principles Exam preparation complete', ids: ['car-seo'] },
+  { h: 2, t: 'Abroad IDP IELTS center confirmed via email (by Apr 2027)', ids: ['ielts-idp'] },
+  { h: 2, t: 'Quant Phase Q2 finished (MIT 15.401 + Sheppard Econometrics)', ph: 'Q2' },
+  { h: 2, t: 'IELTS Band 7.0+ Target Window (Jun 3 – Jul 3, 2027)', ids: ['ielts-i4'] },
+
+  // Horizon 3: German B2 & Quant Phase Q3 (Aug – Dec 2027)
+  { h: 3, t: '8-Month German Checkpoint: Solid A2+/B1 mock ≥ 70% (Aug 3, 2027)', ids: ['ger-g3'] },
+  { h: 3, t: 'German B2 Official Exam Ready (Nov–Dec 2027)', ids: ['ger-g4'] },
+  { h: 3, t: 'Quant Phase Q3 finished (Axler, EE364A, Paleologo, Kelly & Xiu, Stat 110)', ph: 'Q3' },
 ];
 
 export const HORIZON: Record<1 | 2 | 3, [string, string]> = {
-  1: ['This term', 'To the end of the autumn exams'],
-  2: ['Six months', 'To 2 April 2027'],
-  3: ['One year', 'To October 2027'],
+  1: ['Winter Crunch & Finals', 'Dec 3, 2026 to Feb 3, 2027'],
+  2: ['Spring & IELTS 7.0+', 'Feb 2027 to Jul 2027'],
+  3: ['German B2 & Quant Q3', 'Aug 2027 to Dec 2027'],
 };
 
 export const OVERLAPS: [string, string][] = [
-  ['Corporate Finance class', 'The finance professor sees your level. It also covers the money basics of quant Phase 04.'],
-  ['Ground zero (quant)', 'This is the market knowledge the finance professor looks for. It is also steps 1 and 2 of the research reading path.'],
-  ['Principles of Simulation class', 'Random numbers and simulation come back in quant Phases 03 and 05.'],
-  ['SCF project', 'A real project on market data with a real reader. It is your third public project.'],
-  ['Research proposal', "Portfolio optimisation is quant Phase 02 and Phase 04 work. A paper also helps the master's applications."],
-  ['AI course weeks 2 and 3', 'The same maths and machine-learning basics as quant Phase 02 and the task "Machine learning from zero".'],
-  ['Production Planning and Inventory classes', 'Linear programming is the method behind the research topic.'],
+  ['Freund 8e Retake (Tier 1–2)', 'Zero-duplication Quant Phase Q1 — covers probability, MLE, Neyman-Pearson & OLS for both university retake and quant foundations.'],
+  ['Corporate Finance 20/20 (Dr. Abouei)', 'Builds warm referral channel to Lotus Parsian & Amin/Tamadon/Novin IB while reinforcing MIT 15.401 valuation & WACC.'],
+  ['Dr. Mehrabian Empirical DEA Paper', 'CVXPY/SciPy optimization + walk-forward backtests on TSE & Ken French 49 serve as GitHub Artifact #2 and graduate research proof.'],
+  ['Commute Audio (5.0 h/wk)', 'Protected non-desk channel for German A1/A2 immersion, IELTS academic shadowing, and Islamic Revolution flashcards.'],
+  ['Plan C FX-Spread Workbook', 'Strict Stage-Gate (<=2.5h/wk, zero capital) whose 300k vs 198k Toman FX modeling reinforces Codal/TSETMC valuation skills.'],
+  ['Purged: GRE & AI Engineering (0 h/wk)', 'Permanently eliminated to keep sustainable load at 34.0 h/wk and protect IELTS 7.0+ and German B2 timelines.'],
 ];

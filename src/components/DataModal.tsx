@@ -5,6 +5,7 @@ import {
   Download,
   FileSpreadsheet,
   HardDriveDownload,
+  ListTodo,
   LogOut,
   MonitorSmartphone,
   RotateCcw,
@@ -22,11 +23,13 @@ interface DataModalProps {
   open: boolean;
   onClose: () => void;
   user: User | null;
+  tasksToken: string | null;
   state: LedgerState;
   idx: IndexedLedger;
   custom: TaskDef[];
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
+  onOpenMasterPlanSync: () => void;
   onImportSessions: (sessions: FocusSession[]) => Promise<{ added: number; kept: number }>;
   onRestoreBackup: (backup: Partial<LedgerState>) => Promise<void>;
   onResetLocal: () => void;
@@ -49,11 +52,13 @@ export const DataModal: React.FC<DataModalProps> = ({
   open,
   onClose,
   user,
+  tasksToken,
   state,
   idx,
   custom,
   onSignIn,
   onSignOut,
+  onOpenMasterPlanSync,
   onImportSessions,
   onRestoreBackup,
   onResetLocal,
@@ -162,14 +167,29 @@ export const DataModal: React.FC<DataModalProps> = ({
                 : 'Currently saving on this device only. Sign in with Google to sync your ledger across Android and Windows and connect Google Tasks.'}
             </p>
             {user ? (
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-md border border-[var(--line)] bg-[var(--panel)] text-sm font-medium text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" aria-hidden="true" />
-                Sign out
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {tasksToken && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenMasterPlanSync();
+                    }}
+                    className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-md bg-[var(--accent)] text-[var(--panel)] text-sm font-semibold hover:opacity-95 cursor-pointer"
+                  >
+                    <ListTodo className="w-4 h-4" aria-hidden="true" />
+                    Sync Master Plan to Google Tasks
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-md border border-[var(--line)] bg-[var(--panel)] text-sm font-medium text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                  Sign out
+                </button>
+              </div>
             ) : (
               <GoogleSignInButton onClick={onSignIn} />
             )}

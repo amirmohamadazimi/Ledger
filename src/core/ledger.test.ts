@@ -2,7 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, dowOf, fh, fmtRange, jalali, weekNo, weekStart, weekStartOf } from './dates';
 import { fmParseAny, exportSessionsCSV } from './focusmeter';
-import { BASE_DONE, BASE_PRIOR, BASE_WEEKLY, MILES, START, TASKS } from './programData';
+import {
+  BASE_DONE,
+  BASE_PRIOR,
+  BASE_WEEKLY,
+  DEFAULT_MASTER_SLICES,
+  DEFAULT_MASTER_WEEK_PLANS,
+  MILES,
+  START,
+  TASKS,
+  TR,
+} from './programData';
+import {
+  buildMasterPlanGoogleTasks,
+  formatMasterPlanGoogleTaskPayload,
+  planGoogleTasksSync,
+} from './masterPlanSync';
 import {
   budgetOf,
   computeManualStartMs,
@@ -95,38 +110,44 @@ test('Focusmeter CSV and JSON parser handles sessions, blocks, and unfinished sk
 });
 
 test('budget scaling, day targets, and university course splits', () => {
-  const settings = { weekly: 20, tagMap: {} };
-  const b1 = budgetOf(1, settings, {});
-  assert.equal(b1.quant, 7.5); // 6 * 20/16 = 7.5
-  assert.equal(b1.uni, 5); // 4 * 20/16 = 5
+  // Week 9 is Azar Crunch (44.0 h/wk at BASE_WEEKLY = 34): quant 13.5, uni 16.5, scf 0.5, res 9.5, ai 3.5, career 0.5
+  const b9 = budgetOf(9, { weekly: BASE_WEEKLY, tagMap: {} }, {});
+  assert.equal(b9.quant, 13.5);
+  assert.equal(b9.uni, 16.5);
+  assert.equal(b9.res, 9.5);
+  assert.equal(b9.ai, 3.5);
+
+  // Scaling weekly target up from 34 -> 68 doubles period allocations
+  const scaled = budgetOf(1, { weekly: 68, tagMap: {} }, {});
+  assert.equal(scaled.quant, 20); // 10 * 68/34 = 20
 
   const customBudgets = {
     [START]: { quant: 10, uni: 3, scf: 2, res: 2, ai: 0, career: 1 },
   };
-  assert.equal(budgetOf(1, settings, customBudgets).quant, 10);
+  assert.equal(budgetOf(1, { weekly: BASE_WEEKLY, tagMap: {} }, customBudgets).quant, 10);
 
   const sunTarget = dayTargetOf('2026-10-04', { weekly: BASE_WEEKLY, tagMap: {} }, {});
-  assert.equal(sunTarget.quant, 3); // Sunday = 0.5 * 6h
+  assert.ok((sunTarget.quant || 0) > 0);
 
-  const uniW1 = uniPlanOf(1, { weekly: BASE_WEEKLY, tagMap: {} }, {});
-  assert.ok(uniW1.some((u) => u.id === 'uni-cf' && u.h === 1.5));
+  const uniW9 = uniPlanOf(9, { weekly: BASE_WEEKLY, tagMap: {} }, {});
+  assert.ok(uniW9.some((u) => u.id === 'uni-cf' && u.h === 4.5));
 });
 
 test('dynamic scheduler respects completed tasks, weekly budget, and milestone projections', () => {
   const baseline = getBaselineSchedule();
-  const g0Milestone = MILES.find((m) => m.ph === 'G0')!;
+  const f1Milestone = MILES.find((m) => m.ph === 'F1')!;
   const baseDoneMap = Object.fromEntries(BASE_DONE.map((id) => [id, 1]));
-  const baseG0 = milestoneStatus(g0Milestone, baseline, baseDoneMap);
-  assert.ok(baseG0.w && baseG0.w > 1);
+  const baseF1 = milestoneStatus(f1Milestone, baseline, baseDoneMap);
+  assert.ok(baseF1.w && baseF1.w >= 1);
 
-  const allG0Done = { ...baseDoneMap };
+  const allF1Done = { ...baseDoneMap };
   Object.values(TASKS)
-    .filter((t) => t.ph === 'G0')
+    .filter((t) => t.ph === 'F1')
     .forEach((t) => {
-      allG0Done[t.id] = 1;
+      allF1Done[t.id] = 1;
     });
-  const afterG0 = milestoneStatus(g0Milestone, baseline, allG0Done);
-  assert.equal(afterG0.done, true);
+  const afterF1 = milestoneStatus(f1Milestone, baseline, allF1Done);
+  assert.equal(afterF1.done, true);
 
   const emptyIdx = reindexSessions({}, {});
   const fastSched = makeSchedule({
@@ -134,15 +155,15 @@ test('dynamic scheduler respects completed tasks, weekly budget, and milestone p
     done: baseDoneMap,
     prior: BASE_PRIOR,
     idx: emptyIdx,
-    settings: { weekly: 24, tagMap: {} },
+    settings: { weekly: 51, tagMap: {} },
     budgets: {},
     custom: [],
     live: true,
   });
-  const ph01 = MILES.find((m) => m.ph === '01')!;
-  const slowW = milestoneStatus(ph01, baseline, baseDoneMap).w!;
-  const fastW = milestoneStatus(ph01, fastSched, baseDoneMap).w!;
-  assert.ok(fastW < slowW, `Expected 24h/wk (${fastW}) < 16h/wk (${slowW})`);
+  const q3 = MILES.find((m) => m.ph === 'Q3')!;
+  const slowW = milestoneStatus(q3, baseline, baseDoneMap).w!;
+  const fastW = milestoneStatus(q3, fastSched, baseDoneMap).w!;
+  assert.ok(fastW < slowW, `Expected 51h/wk (${fastW}) < 34h/wk (${slowW})`);
 });
 
 test('cross-week task slicing schedules explicit slices into target weeks', () => {
@@ -542,9 +563,89 @@ test('Gemini plan digester parses fenced JSON, CSV, and Markdown checklists with
   assert.ok(parseGeminiPlanText('').error !== null);
   assert.ok(parseGeminiPlanText('just a random sentence with no tasks').error !== null);
   assert.equal(normalizeImportTrack('Machine Learning'), 'ai');
+  assert.equal(normalizeImportTrack('IELTS Speaking'), 'ai');
+  assert.equal(normalizeImportTrack('German A1'), 'ai');
   assert.equal(toGoogleTaskDueIso('2026-12-08'), '2026-12-08T00:00:00.000Z');
   assert.equal(toGoogleTaskDueIso('bad-date'), undefined);
 });
+
+test('Master Development Plan tasks, Dec 3–10 crunch schedule, and Google Tasks deduplication', () => {
+  // GRE & AI Engineering are permanently purged; 'ai' slot represents Languages (IELTS & German)
+  assert.equal(TR.ai.name, 'Languages');
+  assert.equal(BASE_WEEKLY, 34);
+
+  const allTasks = buildMasterPlanGoogleTasks();
+  assert.ok(allTasks.length >= 60, `Expected full Master Plan task set, got ${allTasks.length}`);
+
+  const crunchTasks = allTasks.filter((t) => t.scope === 'crunch8d');
+  assert.ok(crunchTasks.length >= 30, 'Expected all 8-day crunch tasks from Dec 3 to Dec 10');
+  assert.ok(crunchTasks.some((t) => t.dueDay === '2026-12-03' && t.title.includes('Inventory Midterm anomaly')));
+  assert.ok(crunchTasks.some((t) => t.dueDay === '2026-12-08' && t.title.includes('SUBMIT Warehouse & Inventory')));
+  assert.ok(crunchTasks.some((t) => t.dueDay === '2026-12-09' && t.title.includes('SUBMIT All 3 Simulation')));
+  assert.ok(crunchTasks.some((t) => t.dueDay === '2026-12-10' && t.title.includes('Dr. Mehrabian')));
+
+  // Every Google Task payload produces valid RFC 3339 due date and track/hours metadata note
+  for (const t of allTasks) {
+    const payload = formatMasterPlanGoogleTaskPayload(t);
+    assert.ok(payload.dueIso && payload.dueIso.endsWith('T00:00:00.000Z'), `Invalid dueIso for ${t.id}`);
+    assert.ok(payload.notes.includes('Master Plan'));
+  }
+
+  // Deduplication skips matching titles (case-insensitive & whitespace-insensitive)
+  const existing = [
+    { title: `  ${crunchTasks[0].title.toLowerCase()}  ` },
+    { title: crunchTasks[1].title },
+  ];
+  const plan = planGoogleTasksSync(crunchTasks, existing);
+  assert.equal(plan.alreadySyncedCount, 2);
+  assert.equal(plan.toCreate.length, crunchTasks.length - 2);
+
+  // Pre-pinned Week 9 (Thu Dec 3 / Fri Dec 4) and Week 10 (Sat Dec 5 .. Thu Dec 10) boards include crunch deliverables
+  const emptyIdx = reindexSessions({}, {});
+  const baseDoneMap = Object.fromEntries(BASE_DONE.map((id) => [id, 1]));
+  const sched = makeSchedule({
+    fromW: 9,
+    done: baseDoneMap,
+    prior: BASE_PRIOR,
+    idx: emptyIdx,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    taskSlices: DEFAULT_MASTER_SLICES,
+    live: true,
+  });
+
+  const w9Board = buildWeekDayBoard({
+    week: 9,
+    schedule: sched,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: baseDoneMap,
+    idx: emptyIdx,
+    overrides: DEFAULT_MASTER_WEEK_PLANS['2026-11-28'],
+    refToday: '2026-12-03',
+  });
+  const thuDec3 = w9Board.find((c) => c.day === '2026-12-03')!;
+  assert.ok(thuDec3.tasks.some((t) => t.id === 'u-inv-anom'));
+  assert.ok(thuDec3.tasks.some((t) => t.id === 'res-p1-gap'));
+
+  const w10Board = buildWeekDayBoard({
+    week: 10,
+    schedule: sched,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: baseDoneMap,
+    idx: emptyIdx,
+    overrides: DEFAULT_MASTER_WEEK_PLANS['2026-12-05'],
+    refToday: '2026-12-05',
+  });
+  const thuDec10 = w10Board.find((c) => c.day === '2026-12-10')!;
+  assert.ok(thuDec10.tasks.some((t) => t.id === 'res-p1-submit'));
+  assert.ok(thuDec10.tasks.some((t) => t.id === 'car-audit1'));
+});
+
 
 
 

@@ -76,6 +76,9 @@ interface CoachViewProps {
   onSaveWeekPlan: (weekStartDate: string, assignments: WeekDayAssignments) => Promise<void>;
   onStartTimer: (timer: ActiveTimer) => Promise<void>;
   onJumpToFocus: () => void;
+  onOpenMasterPlanSync: () => void;
+  googleTasksRefreshKey: number;
+  googleTasksPreferredListId?: string;
   notify: (msg: string) => void;
 }
 
@@ -114,6 +117,9 @@ export const CoachView: React.FC<CoachViewProps> = ({
   onSaveWeekPlan,
   onStartTimer,
   onJumpToFocus,
+  onOpenMasterPlanSync,
+  googleTasksRefreshKey,
+  googleTasksPreferredListId,
   notify,
 }) => {
   // Gemini Study Analysis state
@@ -177,13 +183,13 @@ export const CoachView: React.FC<CoachViewProps> = ({
 
   useEffect(() => {
     if (tasksToken) {
-      loadGoogleTasks();
+      loadGoogleTasks(googleTasksPreferredListId || undefined);
     } else {
       setTaskLists([]);
       setGTasks([]);
       setSelectedListId('');
     }
-  }, [tasksToken]);
+  }, [tasksToken, googleTasksRefreshKey, googleTasksPreferredListId]);
 
   const openLedgerTasks = useMemo(() => {
     const out: { id: string; title: string; track: QueueTrackId; hours: number }[] = [];
@@ -846,16 +852,26 @@ export const CoachView: React.FC<CoachViewProps> = ({
               </p>
             </div>
             {tasksToken && (
-              <button
-                type="button"
-                onClick={() => loadGoogleTasks()}
-                disabled={loadingTasks}
-                aria-label="Refresh Google Tasks"
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 rounded-md border border-[var(--line)] bg-[var(--soft)] text-xs font-medium text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingTasks ? 'animate-spin' : ''}`} aria-hidden="true" />
-                Refresh
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onOpenMasterPlanSync}
+                  className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-md bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold hover:opacity-95 cursor-pointer"
+                >
+                  <ListTodo className="w-3.5 h-3.5" aria-hidden="true" />
+                  Sync Master Plan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => loadGoogleTasks()}
+                  disabled={loadingTasks}
+                  aria-label="Refresh Google Tasks"
+                  className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 rounded-md border border-[var(--line)] bg-[var(--soft)] text-xs font-medium text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingTasks ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  Refresh
+                </button>
+              </div>
             )}
           </div>
 
@@ -863,11 +879,11 @@ export const CoachView: React.FC<CoachViewProps> = ({
             <div className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--bg)] p-5 text-center space-y-3">
               <p className="text-sm text-[var(--ink)] font-medium m-0">
                 {user
-                  ? 'Reconnect Google to grant this session Google Tasks access.'
-                  : 'Connect your Google account to sync Google Tasks alongside Cloud Sync.'}
+                  ? 'Reconnect Google to sync your Master Plan into Google Tasks.'
+                  : 'Sign in with Google to push your Master Plan tasks directly into Google Tasks.'}
               </p>
               <p className="text-xs text-[var(--muted)] m-0 max-w-sm mx-auto">
-                Your Google Tasks access token stays strictly in memory for this session and every change asks for your confirmation first.
+                Right after sign-in, a confirmation modal opens with your Dec 3–10 crunch, Winter Research &amp; Freund Stats WBS, and 2027 milestones ready to sync with due dates and duplicate-skipping.
               </p>
               <div className="pt-1 flex justify-center">
                 <GoogleSignInButton

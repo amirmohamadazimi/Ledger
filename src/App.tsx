@@ -8,6 +8,7 @@ import {
   CloudOff,
   Compass,
   Flame,
+  ListTodo,
   Monitor,
   Moon,
   SlidersHorizontal,
@@ -15,6 +16,7 @@ import {
   Sun,
   Timer,
   WifiOff,
+  X,
 } from 'lucide-react';
 import type { CalendarMode, PlanTrackId, ViewId } from './core/types';
 import { ROADMAP, TR, trackColor } from './core/programData';
@@ -45,6 +47,7 @@ import { CalendarView } from './components/CalendarView';
 import { TasksView } from './components/TasksView';
 import { PlanView } from './components/PlanView';
 import { DataModal } from './components/DataModal';
+import { MasterPlanGoogleSyncModal } from './components/MasterPlanGoogleSyncModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 
 const NAV_ITEMS: { id: ViewId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -86,6 +89,13 @@ export default function App() {
   const [month, setMonth] = useState<string>(() => today().slice(0, 7));
   const [taskFilter, setTaskFilter] = useState<PlanTrackId>('quant');
   const [dataOpen, setDataOpen] = useState(false);
+  const [masterSyncOpen, setMasterSyncOpen] = useState(false);
+  const [masterSyncAutoTriggered, setMasterSyncAutoTriggered] = useState(false);
+  const [masterBannerDismissed, setMasterBannerDismissed] = useState(false);
+  const [googleTasksRefreshKey, setGoogleTasksRefreshKey] = useState(0);
+  const [googleTasksPreferredListId, setGoogleTasksPreferredListId] = useState<string | undefined>(
+    undefined,
+  );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [miniClock, setMiniClock] = useState('');
 
@@ -102,6 +112,19 @@ export default function App() {
   const { pref, cycleTheme } = useTheme();
   const isOnline = useOnlineStatus();
   const store = useLedgerStore(notify);
+
+  // Immediately prompt the explicit Master Plan -> Google Tasks confirmation modal upon Google sign-in
+  const lastPromptedTokenRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!store.tasksToken) {
+      lastPromptedTokenRef.current = null;
+      return;
+    }
+    if (lastPromptedTokenRef.current === store.tasksToken) return;
+    lastPromptedTokenRef.current = store.tasksToken;
+    setMasterSyncAutoTriggered(true);
+    setMasterSyncOpen(true);
+  }, [store.tasksToken]);
 
   // Persist active view
   useEffect(() => {
@@ -413,8 +436,53 @@ export default function App() {
                   ? 'Study Coach & Google Tasks'
                   : view === 'tasks'
                     ? 'Tasks & Week Slices'
-                    : '52-Week Plan'}
+                    : 'Master Development Plan (2026–2027)'}
               </h1>
+            </div>
+          )}
+
+          {/* Compact Master Plan -> Google Tasks Sync Strip */}
+          {!masterBannerDismissed && (
+            <div className="mb-4 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent-soft)]/45 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 min-w-0 text-xs text-[var(--ink)]">
+                <ListTodo className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
+                <span className="min-w-0">
+                  <strong>Master Plan Active</strong> (Dec 3, 2026 – Dec 2027):{' '}
+                  {store.tasksToken
+                    ? 'Google connected — push your plan tasks into Google Tasks.'
+                    : 'Sign in with Google to push all Master Plan tasks into Google Tasks.'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {store.tasksToken ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMasterSyncAutoTriggered(false);
+                      setMasterSyncOpen(true);
+                    }}
+                    className="min-h-[32px] px-3 rounded-md bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold hover:opacity-95 whitespace-nowrap cursor-pointer"
+                  >
+                    Sync to Google Tasks
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={store.handleSignIn}
+                    className="min-h-[32px] px-3 rounded-md bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold hover:opacity-95 whitespace-nowrap cursor-pointer"
+                  >
+                    Sign in &amp; Sync Google Tasks
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMasterBannerDismissed(true)}
+                  aria-label="Dismiss Master Plan sync banner"
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-md text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -461,6 +529,12 @@ export default function App() {
               onSaveWeekPlan={store.saveWeekPlan}
               onStartTimer={store.startTimer}
               onJumpToFocus={() => setView('focus')}
+              onOpenMasterPlanSync={() => {
+                setMasterSyncAutoTriggered(false);
+                setMasterSyncOpen(true);
+              }}
+              googleTasksRefreshKey={googleTasksRefreshKey}
+              googleTasksPreferredListId={googleTasksPreferredListId}
               notify={notify}
             />
           )}
@@ -612,14 +686,33 @@ export default function App() {
         open={dataOpen}
         onClose={() => setDataOpen(false)}
         user={store.user}
+        tasksToken={store.tasksToken}
         state={store.state}
         idx={store.idx}
         custom={store.state.custom}
         onSignIn={store.handleSignIn}
         onSignOut={store.handleSignOut}
+        onOpenMasterPlanSync={() => {
+          setMasterSyncAutoTriggered(false);
+          setMasterSyncOpen(true);
+        }}
         onImportSessions={store.importSessions}
         onRestoreBackup={store.restoreFullBackup}
         onResetLocal={store.resetLocalDemo}
+        notify={notify}
+      />
+
+      <MasterPlanGoogleSyncModal
+        open={masterSyncOpen}
+        tasksToken={store.tasksToken}
+        autoTriggered={masterSyncAutoTriggered}
+        onClose={() => setMasterSyncOpen(false)}
+        onClearTasksToken={store.clearTasksAccessToken}
+        onSyncComplete={(targetListId) => {
+          setGoogleTasksPreferredListId(targetListId);
+          setGoogleTasksRefreshKey((k) => k + 1);
+          setMasterBannerDismissed(true);
+        }}
         notify={notify}
       />
     </div>

@@ -12,11 +12,11 @@ import {
   CLASSES,
   EVENTS,
   HORIZON,
+  MASTER_PLAN_START,
   MILES,
   OVERLAPS,
   PERIODS,
   PLAN_TRACKS,
-  START,
   TR,
   TRACKS,
 } from '../core/programData';
@@ -99,7 +99,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               onChange={(e) => onWeeklyChange(Number(e.target.value))}
               className="min-h-[40px] px-3 py-1.5 rounded-md border border-[var(--line)] bg-[var(--bg)] text-sm font-mono-num text-[var(--ink)]"
             >
-              {[10, 12, 14, 16, 18, 20, 24].map((h) => (
+              {[16, 20, 24, 28, 34, 39, 44].map((h) => (
                 <option key={h} value={h}>
                   {h} hours
                 </option>
@@ -115,14 +115,16 @@ export const PlanView: React.FC<PlanViewProps> = ({
               {fmtDay(bestW)} {bestW.slice(0, 4)}).{' '}
             </>
           )}
-          On top of this you sit 18.5 hours a week in class during autumn term. If a week falls apart, protect the floor: 3 hours of Quant, 2 hours of University, and the Friday review.
+          Master Plan envelope: <strong className="text-[var(--ink)]">34.0 h/wk</strong> sustainable cap (29h desk + 5h commute audio),{' '}
+          <strong className="text-[var(--ink)]">44.0 h/wk</strong> short-term Azar crunch cap, and{' '}
+          <strong className="text-[var(--ink)]">39.0 h/wk</strong> finals window average. GRE &amp; AI Engineering are permanently set to 0 h/wk to protect Research, Freund Stats, IELTS 7.0+, and German B2.
         </p>
       </section>
 
       <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
         <h2 className="font-display text-base font-semibold m-0">Where this leads</h2>
         <p className="text-xs text-[var(--muted)] mt-0.5 mb-3">
-          Projected milestone dates update automatically as you tick tasks and log focus. Drift is compared to the initial {fmtDay(START)} baseline.
+          Projected milestone dates update automatically as you tick tasks and log focus. Drift is compared to the initial {fmtDay(MASTER_PLAN_START)} Master Plan baseline.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {([1, 2, 3] as (1 | 2 | 3)[]).map((h) => (
@@ -333,7 +335,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
             ))}
           </ul>
           <p className="text-xs text-[var(--muted)] mt-2 mb-0">
-            Not confirmed yet: exam dates for Production Planning and Microeconomics, plus midterms.
+            Flagged anomaly: Inventory Midterm listed on Fri Dec 11 (20 Azar, Iran weekend) — verify online / Thu 19 / Sat 21 Azar via LMS.
           </p>
         </section>
       </div>

@@ -42,10 +42,28 @@ export async function listGoogleTaskLists(token: string): Promise<GoogleTaskList
   }));
 }
 
+export async function createGoogleTaskList(
+  token: string,
+  title: string,
+): Promise<GoogleTaskList> {
+  const created = await tasksFetch<{ id: string; title?: string }>(
+    `${TASKS_BASE}/users/@me/lists`,
+    token,
+    {
+      method: 'POST',
+      body: JSON.stringify({ title: title.trim().slice(0, 120) }),
+    },
+  );
+  return {
+    id: created.id,
+    title: created.title || title.trim(),
+  };
+}
+
 export async function listGoogleTasks(token: string, listId: string): Promise<GoogleTaskItem[]> {
   const safeId = encodeURIComponent(listId);
   const data = await tasksFetch<{ items?: GoogleTaskItem[] }>(
-    `${TASKS_BASE}/lists/${safeId}/tasks?showCompleted=true&showHidden=false&maxResults=50`,
+    `${TASKS_BASE}/lists/${safeId}/tasks?showCompleted=true&showHidden=false&maxResults=100`,
     token,
   );
   return (data.items || [])

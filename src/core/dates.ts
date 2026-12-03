@@ -121,6 +121,6 @@ export const weekLabel = (w: number, refDay?: string): string => {
   return (
     `week ${w}, by ${fmtDay(d)}` +
     (d.slice(0, 4) !== refYear ? ` ${d.slice(0, 4)}` : '') +
-    (w > 52 ? ' (past this plan)' : '')
+    (w > 65 ? ' (past this plan)' : '')
   );
 };

@@ -8,7 +8,7 @@ import type {
   TaskDef,
   TaskSlicesMap,
 } from '../core/types';
-import { PLAN_TRACKS, TR, trackColor, UNI } from '../core/programData';
+import { PLAN_TRACKS, TR, trackColor, UNI, UNI_DELIVERABLES } from '../core/programData';
 import { fh, fmtDay, hrs, weekStart } from '../core/dates';
 import { loggedHoursForTask, queueForTrack, resolveTask } from '../core/scheduler';
 import { ReadoutGrid } from './Charts';
@@ -52,7 +52,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   const allIds = useMemo(
-    () => (filter === 'uni' ? UNI.map((u) => u[0]) : queueForTrack(filter, custom)),
+    () =>
+      filter === 'uni'
+        ? [...UNI_DELIVERABLES.map((d) => d.id), ...UNI.map((u) => u[0])]
+        : queueForTrack(filter, custom),
     [filter, custom],
   );
 
@@ -175,7 +178,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           {
             label: 'Tasks done',
             value:
-              filter === 'uni' ? (
+              filter === 'uni' && stats.est === 0 ? (
                 'By course'
               ) : (
                 <>
@@ -295,7 +298,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     </span>
                   </span>
                   <span className="text-xs font-mono-num text-[var(--muted)] whitespace-nowrap shrink-0">
-                    {filter === 'uni'
+                    {filter === 'uni' && ge === 0
                       ? `${fh(gl)} logged`
                       : `${gd}/${g.ids.length} done · ${fh(gl)} of ${fh(ge)}`}
                   </span>

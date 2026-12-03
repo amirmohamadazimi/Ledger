@@ -21,6 +21,7 @@ import {
   BASE_WEEKLY,
   CLASSES,
   DAY_W,
+  DEFAULT_MASTER_SLICES,
   EVENTS,
   PERIODS,
   PLAN_TRACKS,
@@ -30,6 +31,7 @@ import {
   TERM1,
   TR,
   UNI,
+  UNI_DELIVERABLES,
   uniShape,
 } from './programData';
 import {
@@ -48,12 +50,20 @@ import {
 
 const TAG_GUESS: Record<string, TrackId> = {
   quant: 'quant',
+  stats: 'quant',
+  freund: 'quant',
   uni: 'uni',
   university: 'uni',
   scf: 'scf',
+  planc: 'scf',
   research: 'res',
   res: 'res',
+  dea: 'res',
   ai: 'ai',
+  languages: 'ai',
+  lang: 'ai',
+  ielts: 'ai',
+  german: 'ai',
   career: 'career',
   relax: 'relax',
   rest: 'relax',
@@ -402,14 +412,15 @@ export function getBaselineSchedule(): ScheduleResult {
       relaxCount: 0,
     };
     cachedBaseline = makeSchedule({
-      fromW: 1,
+      fromW: 9,
       done,
       prior: BASE_PRIOR,
       idx: emptyIdx,
       settings: { weekly: BASE_WEEKLY, tagMap: {} },
       budgets: {},
       custom: [],
-      live: false,
+      taskSlices: DEFAULT_MASTER_SLICES,
+      live: true,
     });
   }
   return cachedBaseline;
@@ -443,7 +454,8 @@ export function taskOptionsForTrack(
 ): TaskDef[] {
   let ids: string[] = [];
   if (track === 'uni') {
-    ids = UNI.map((u) => u[0]);
+    const openDeliverables = UNI_DELIVERABLES.filter((d) => !done[d.id]).map((d) => d.id);
+    ids = [...openDeliverables.slice(0, 12), ...UNI.map((u) => u[0])];
   } else if (track !== 'other' && track !== 'relax') {
     const w = Math.max(1, curWeek(refDay));
     const seen: Record<string, boolean> = {};
@@ -521,9 +533,9 @@ export function createSeedSessions(refDay = today()): Record<string, FocusSessio
       hour: 16,
       min: 0,
       minutes: 50,
-      track: 'quant',
-      task: 'g-stock',
-      note: 'Exchange mechanics and Tehran ticker conventions',
+      track: 'res',
+      task: 'res-p1-gap',
+      note: 'Keshav Pass 1 on Murthi 1997, Portela 2004, Lim 2014 + Gap Matrix',
     },
     {
       dayOffset: 0,
@@ -532,7 +544,7 @@ export function createSeedSessions(refDay = today()): Record<string, FocusSessio
       minutes: 10,
       track: 'relax',
       task: '',
-      note: 'Walk and stretch after 50m Quant Pomodoro',
+      note: 'Walk and stretch after 50m Research Pomodoro',
       type: 'rest',
     },
     {
@@ -541,8 +553,8 @@ export function createSeedSessions(refDay = today()): Record<string, FocusSessio
       min: 15,
       minutes: 50,
       track: 'quant',
-      task: 'p1t0',
-      note: 'McKinney chapter 5 DataFrame indexing drills',
+      task: 'fr-ch6-a',
+      note: 'Freund 8e Ch. 6 Gamma/Exponential/Chi-Square cross-check',
     },
     {
       dayOffset: -1,
@@ -551,25 +563,25 @@ export function createSeedSessions(refDay = today()): Record<string, FocusSessio
       minutes: 50,
       track: 'uni',
       task: 'uni-cf',
-      note: 'NPV and WACC worked problems',
+      note: 'Corporate Finance 20/20: NPV & WACC worked problems',
     },
     {
       dayOffset: -2,
       hour: 16,
       min: 30,
       minutes: 50,
-      track: 'scf',
-      task: 'scf1',
-      note: 'Mapped buyer vs supplier decision criteria for Arash',
+      track: 'ai',
+      task: 'ielts-d1',
+      note: 'IELTS Phase I1 GRA diagnostic rewrite (EFSR tracking)',
     },
     {
       dayOffset: -3,
       hour: 18,
       min: 0,
       minutes: 45,
-      track: 'res',
-      task: 'res-read',
-      note: 'Keshav three-pass method + Zotero library setup',
+      track: 'scf',
+      task: 'planc-draft',
+      note: 'Outlined 12-question deal-scoping memo for Arash',
     },
   ];
 

@@ -51,19 +51,54 @@ export function normalizeImportTrack(raw?: unknown): QueueTrackId {
     .trim()
     .toLowerCase();
   if (!s) return 'quant';
-  if (s === 'quant' || s.includes('quant') || s.includes('python') || s.includes('pandas') || s.includes('math')) {
+  if (
+    s === 'quant' ||
+    s.includes('quant') ||
+    s.includes('python') ||
+    s.includes('pandas') ||
+    s.includes('math') ||
+    s.includes('stat') ||
+    s.includes('freund')
+  ) {
     return 'quant';
   }
-  if (s === 'scf' || s.includes('supply') || s.includes('scf')) {
+  if (s === 'scf' || s.includes('supply') || s.includes('scf') || s.includes('plan c') || s.includes('arash')) {
     return 'scf';
   }
-  if (s === 'res' || s.includes('research') || s.includes('paper') || s.includes('thesis') || s.includes('zotero')) {
+  if (
+    s === 'res' ||
+    s.includes('research') ||
+    s.includes('paper') ||
+    s.includes('thesis') ||
+    s.includes('zotero') ||
+    s.includes('dea') ||
+    s.includes('mehrabian')
+  ) {
     return 'res';
   }
-  if (s === 'ai' || s === 'ml' || s.includes('llm') || s.includes('machine learning') || s.includes('artificial')) {
+  if (
+    s === 'ai' ||
+    s === 'ml' ||
+    s.includes('llm') ||
+    s.includes('machine learning') ||
+    s.includes('artificial') ||
+    s.includes('ielts') ||
+    s.includes('german') ||
+    s.includes('deutsch') ||
+    s.includes('lang')
+  ) {
     return 'ai';
   }
-  if (s === 'career' || s.includes('career') || s.includes('cv') || s.includes('resume') || s.includes('interview') || s.includes('outreach')) {
+  if (
+    s === 'career' ||
+    s.includes('career') ||
+    s.includes('cv') ||
+    s.includes('resume') ||
+    s.includes('interview') ||
+    s.includes('outreach') ||
+    s.includes('intern') ||
+    s.includes('seo')
+  ) {
     return 'career';
   }
   return 'quant';

@@ -142,6 +142,26 @@ export function buildWeekDayBoard(params: {
     }
   });
 
+  // Also include any valid task explicitly pinned into this week's day-plan overrides
+  // (e.g. Master Plan University crunch deliverables pinned to Dec 3–10)
+  if (overrides) {
+    for (const [taskId, forcedDay] of Object.entries(overrides)) {
+      if (!validDaySet.has(forcedDay) || taskMap.has(taskId)) continue;
+      const def = resolveTask(taskId, custom);
+      if (!def || !PLAN_TRACKS.includes(def.track as PlanTrackId)) continue;
+      taskMap.set(taskId, {
+        id: taskId,
+        title: def.t,
+        track: def.track as PlanTrackId,
+        hours: Number((def.h || 0.5).toFixed(2)),
+        loggedThisWeek: hrs(worked[taskId] || 0),
+        done: Boolean(doneMap[taskId]),
+        sliced: false,
+        moved: true,
+      });
+    }
+  }
+
   // Track daily capacity and assigned hours per track for deterministic auto-placement
   const trackCapacityByDay: Record<string, Partial<Record<PlanTrackId, number>>> = {};
   const assignedTrackByDay: Record<string, Partial<Record<PlanTrackId, number>>> = {};

@@ -41,13 +41,37 @@ import type {
   WeekDayPlansMap,
   WeekReviewEntry,
 } from '../core/types';
-import { BASE_WEEKLY, baseProgress, PLAN_TRACKS } from '../core/programData';
+import {
+  BASE_WEEKLY,
+  baseProgress,
+  DEFAULT_MASTER_SLICES,
+  DEFAULT_MASTER_WEEK_PLANS,
+  PLAN_TRACKS,
+} from '../core/programData';
+import { MASTER_PLAN_VERSION } from '../core/masterPlanSync';
 import { createSeedSessions, getBaselineSchedule, makeSchedule, reindexSessions } from '../core/scheduler';
 import { computeGamification } from '../core/gamification';
 import { curWeek } from '../core/dates';
 
 const LOCAL_KEY = 'pl-ledger-v3';
 const LEGACY_KEY = 'pl-ledger-v2';
+const MASTER_PLAN_FLAG_KEY = 'pl-master-plan-version';
+
+function cloneMasterSlices(): TaskSlicesMap {
+  const out: TaskSlicesMap = {};
+  for (const [k, v] of Object.entries(DEFAULT_MASTER_SLICES)) {
+    out[k] = { ...v };
+  }
+  return out;
+}
+
+function cloneMasterWeekPlans(): WeekDayPlansMap {
+  const out: WeekDayPlansMap = {};
+  for (const [k, v] of Object.entries(DEFAULT_MASTER_WEEK_PLANS)) {
+    out[k] = { ...v };
+  }
+  return out;
+}
 
 function createInitialLocalState(): LedgerState {
   return {
@@ -57,8 +81,8 @@ function createInitialLocalState(): LedgerState {
     budgets: {},
     reviews: {},
     custom: [],
-    taskSlices: {},
-    weekPlans: {},
+    taskSlices: cloneMasterSlices(),
+    weekPlans: cloneMasterWeekPlans(),
     timer: null,
   };
 }
@@ -92,20 +116,53 @@ function normalizeTimer(raw: Partial<ActiveTimer> | null | undefined): ActiveTim
 function loadLocalState(): LedgerState {
   try {
     const raw = localStorage.getItem(LOCAL_KEY) || localStorage.getItem(LEGACY_KEY);
-    if (!raw) return createInitialLocalState();
+    if (!raw) {
+      localStorage.setItem(MASTER_PLAN_FLAG_KEY, MASTER_PLAN_VERSION);
+      return createInitialLocalState();
+    }
     const parsed = JSON.parse(raw) as Partial<LedgerState>;
+    const appliedVersion = localStorage.getItem(MASTER_PLAN_FLAG_KEY);
+    const needsMasterUpgrade = appliedVersion !== MASTER_PLAN_VERSION;
+
+    const existingDone = parsed.progress?.done || {};
+    const baseDone = baseProgress().done;
+    const mergedDone = needsMasterUpgrade ? { ...baseDone, ...existingDone } : existingDone;
+
+    const existingWeekly = parsed.settings?.weekly || BASE_WEEKLY;
+    const upgradedWeekly =
+      needsMasterUpgrade && existingWeekly === 16 ? BASE_WEEKLY : existingWeekly;
+
+    const existingSlices =
+      parsed.taskSlices && typeof parsed.taskSlices === 'object' ? parsed.taskSlices : {};
+    const mergedSlices = needsMasterUpgrade
+      ? { ...cloneMasterSlices(), ...existingSlices }
+      : existingSlices;
+
+    const existingWeekPlans =
+      parsed.weekPlans && typeof parsed.weekPlans === 'object' ? parsed.weekPlans : {};
+    const mergedWeekPlans = needsMasterUpgrade
+      ? { ...cloneMasterWeekPlans(), ...existingWeekPlans }
+      : existingWeekPlans;
+
+    if (needsMasterUpgrade) {
+      localStorage.setItem(MASTER_PLAN_FLAG_KEY, MASTER_PLAN_VERSION);
+    }
+
     return {
       sessions: parsed.sessions || {},
-      progress: parsed.progress?.done ? parsed.progress : baseProgress(),
+      progress: {
+        done: mergedDone,
+        prior: parsed.progress?.prior || {},
+      },
       settings: {
-        weekly: parsed.settings?.weekly || BASE_WEEKLY,
+        weekly: upgradedWeekly,
         tagMap: parsed.settings?.tagMap || {},
       },
       budgets: parsed.budgets || {},
       reviews: parsed.reviews || {},
       custom: Array.isArray(parsed.custom) ? parsed.custom : [],
-      taskSlices: parsed.taskSlices && typeof parsed.taskSlices === 'object' ? parsed.taskSlices : {},
-      weekPlans: parsed.weekPlans && typeof parsed.weekPlans === 'object' ? parsed.weekPlans : {},
+      taskSlices: mergedSlices,
+      weekPlans: mergedWeekPlans,
       timer: normalizeTimer(parsed.timer),
     };
   } catch {
@@ -470,6 +527,31 @@ export function useLedgerStore(notify: (msg: string) => void) {
     [state.sessions, state.settings.tagMap],
   );
 
+  // Merge Master Plan default slices & Dec 3–10 day plans whenever no explicit cloud/local override exists yet
+  const effectiveTaskSlices = useMemo<TaskSlicesMap>(
+    () => ({ ...DEFAULT_MASTER_SLICES, ...state.taskSlices }),
+    [state.taskSlices],
+  );
+
+  const effectiveWeekPlans = useMemo<WeekDayPlansMap>(() => {
+    const merged: WeekDayPlansMap = { ...state.weekPlans };
+    for (const [ws, plan] of Object.entries(DEFAULT_MASTER_WEEK_PLANS)) {
+      if (!(ws in merged)) {
+        merged[ws] = plan;
+      }
+    }
+    return merged;
+  }, [state.weekPlans]);
+
+  const effectiveState = useMemo<LedgerState>(
+    () => ({
+      ...state,
+      taskSlices: effectiveTaskSlices,
+      weekPlans: effectiveWeekPlans,
+    }),
+    [state, effectiveTaskSlices, effectiveWeekPlans],
+  );
+
   const schedule = useMemo(
     () =>
       makeSchedule({
@@ -480,10 +562,10 @@ export function useLedgerStore(notify: (msg: string) => void) {
         settings: state.settings,
         budgets: state.budgets,
         custom: state.custom,
-        taskSlices: state.taskSlices,
+        taskSlices: effectiveTaskSlices,
         live: true,
       }),
-    [state.progress, idx, state.settings, state.budgets, state.custom, state.taskSlices],
+    [state.progress, idx, state.settings, state.budgets, state.custom, effectiveTaskSlices],
   );
 
   const baseline = useMemo(() => getBaselineSchedule(), []);
@@ -493,9 +575,9 @@ export function useLedgerStore(notify: (msg: string) => void) {
       computeGamification({
         idx,
         doneMap: state.progress.done,
-        taskSlices: state.taskSlices,
+        taskSlices: effectiveTaskSlices,
       }),
-    [idx, state.progress.done, state.taskSlices],
+    [idx, state.progress.done, effectiveTaskSlices],
   );
 
   // --- Mutations ---
@@ -1144,7 +1226,7 @@ export function useLedgerStore(notify: (msg: string) => void) {
     syncing,
     tasksToken,
     clearTasksAccessToken,
-    state,
+    state: effectiveState,
     idx,
     schedule,
     baseline,
