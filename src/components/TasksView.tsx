@@ -7,10 +7,12 @@ import type {
   ScheduleResult,
   TaskDef,
   TaskSlicesMap,
+  WeekDayPlansMap,
 } from '../core/types';
 import { PLAN_TRACKS, TR, trackColor, UNI, UNI_DELIVERABLES } from '../core/programData';
-import { fh, fmtDay, hrs, weekStart } from '../core/dates';
+import { DOW, dowOf, fh, fmtDay, hrs, weekNo, weekStart } from '../core/dates';
 import { loggedHoursForTask, queueForTrack, resolveTask } from '../core/scheduler';
+import { findPinnedDayForTask, type CrossWeekMovePlan } from '../core/weekBoard';
 import { ReadoutGrid } from './Charts';
 import { TaskRow } from './TaskRow';
 
@@ -23,8 +25,15 @@ interface TasksViewProps {
   priorMap: Record<string, number>;
   custom: TaskDef[];
   taskSlices: TaskSlicesMap;
+  weekPlans: WeekDayPlansMap;
   onToggleDone: (id: string, done: boolean) => Promise<void>;
   onSaveTaskSlices: (taskId: string, weeks: Record<number, number>) => Promise<void>;
+  onMoveTaskToDate: (params: {
+    taskId: string;
+    targetDay: string;
+    sourceDay?: string;
+    taskHours?: number;
+  }) => Promise<CrossWeekMovePlan>;
   onAddCustomTask: (track: QueueTrackId, title: string, hours: number) => Promise<TaskDef | void>;
   onDeleteCustom: (id: string) => Promise<void>;
   notify: (msg: string) => void;
@@ -39,8 +48,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
   priorMap,
   custom,
   taskSlices,
+  weekPlans,
   onToggleDone,
   onSaveTaskSlices,
+  onMoveTaskToDate,
   onAddCustomTask,
   onDeleteCustom,
   notify,
@@ -329,7 +340,21 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             done={Boolean(doneMap[id])}
                             loggedHours={loggedHoursForTask(id, priorMap, idx.byTask)}
                             whenLabel={whenLabel}
+                            pinnedDay={findPinnedDayForTask(weekPlans, id)}
                             slices={taskSlices[id]}
+                            onMoveToDate={async (taskId, targetDay) => {
+                              setOpenGroups((prev) => ({ ...prev, [key]: true }));
+                              const plan = await onMoveTaskToDate({
+                                taskId,
+                                targetDay,
+                                taskHours: t.h,
+                              });
+                              if (plan.changed) {
+                                notify(
+                                  `Moved "${t.t}" to ${DOW[dowOf(targetDay)]} ${fmtDay(targetDay)} (Week ${weekNo(targetDay)}).`,
+                                );
+                              }
+                            }}
                             onSaveSlices={async (taskId, weeks) => {
                               setOpenGroups((prev) => ({ ...prev, [key]: true }));
                               await onSaveTaskSlices(taskId, weeks);

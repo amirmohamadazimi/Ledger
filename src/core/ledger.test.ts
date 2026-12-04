@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, dowOf, fh, fmtRange, jalali, weekNo, weekStart, weekStartOf } from './dates';
+import {
+  addDays,
+  currentLedgerHour,
+  DAY_ROLLOVER_HOUR,
+  dowOf,
+  fh,
+  fmtRange,
+  isValidDayString,
+  jalali,
+  ledgerDayFromEpoch,
+  today,
+  toLedgerDay,
+  weekNo,
+  weekStart,
+  weekStartOf,
+} from './dates';
 import { fmParseAny, exportSessionsCSV } from './focusmeter';
 import {
   BASE_DONE,
@@ -38,7 +53,13 @@ import {
   uniPlanOf,
 } from './scheduler';
 import { computeGamification, computeLocalRecommendations } from './gamification';
-import { buildGeminiContextSnapshot, buildWeekDayBoard, moveTaskToDay } from './weekBoard';
+import {
+  buildGeminiContextSnapshot,
+  buildWeekDayBoard,
+  findPinnedDayForTask,
+  moveTaskToDay,
+  planCrossWeekTaskMove,
+} from './weekBoard';
 import {
   buildLedgerChatContext,
   formatChatBlocks,
@@ -849,4 +870,231 @@ test('daily Language Fluency Routine completion and streak calculation', () => {
     '2026-12-03',
   );
   assert.equal(preservedStreak, 2);
+});
+
+test('03:00 AM study-day rollover keeps 00:00–02:59 on the previous study day', () => {
+  assert.equal(DAY_ROLLOVER_HOUR, 3);
+
+  const late2359 = new Date(2026, 11, 4, 23, 59, 0);
+  const midnight0000 = new Date(2026, 11, 5, 0, 0, 0);
+  const late0259 = new Date(2026, 11, 5, 2, 59, 0);
+  const morning0300 = new Date(2026, 11, 5, 3, 0, 0);
+
+  assert.equal(toLedgerDay(late2359), '2026-12-04');
+  assert.equal(toLedgerDay(midnight0000), '2026-12-04');
+  assert.equal(toLedgerDay(late0259), '2026-12-04');
+  assert.equal(toLedgerDay(morning0300), '2026-12-05');
+
+  assert.equal(today(late0259), '2026-12-04');
+  assert.equal(today(morning0300), '2026-12-05');
+
+  assert.equal(currentLedgerHour(new Date(2026, 11, 5, 0, 30, 0)), 24.5);
+  assert.equal(currentLedgerHour(new Date(2026, 11, 5, 2, 45, 0)), 26.75);
+  assert.equal(currentLedgerHour(new Date(2026, 11, 5, 3, 0, 0)), 3);
+
+  // Epoch-based rollover with +03:30 Tehran offset (210 min)
+  const tehran0130 = Math.floor(Date.parse('2026-12-05T01:30:00+03:30') / 1000);
+  const tehran0305 = Math.floor(Date.parse('2026-12-05T03:05:00+03:30') / 1000);
+  assert.equal(ledgerDayFromEpoch(tehran0130, 210), '2026-12-04');
+  assert.equal(ledgerDayFromEpoch(tehran0305, 210), '2026-12-05');
+
+  assert.equal(isValidDayString('2026-12-16'), true);
+  assert.equal(isValidDayString('2026-02-31'), false);
+  assert.equal(isValidDayString('not-a-date'), false);
+});
+
+test('late-night sessions and manual logs between 00:00 and 02:59 stay on prior study day and split at 03:00', () => {
+  // 01:15 AM local UTC+0 on Dec 5 belongs to Dec 4 study day
+  const start0115 = Math.floor(Date.parse('2026-12-05T01:15:00Z') / 1000);
+  const lateSession = {
+    key: 'late1',
+    month: '2026-12',
+    s: start0115,
+    e: start0115 + 3000,
+    tz: 0,
+    type: 'work' as const,
+    tag: 'quant',
+    track: 'quant' as const,
+    task: '',
+    done: true,
+    stop: false,
+    target: 3000,
+    paused: 0,
+    focus: 3000,
+    blocks: [[start0115, 3000] as [number, number]],
+    note: 'Late night Freund problems',
+    src: 'pomodoro' as const,
+  };
+
+  // 02:30 to 03:20 UTC+0 crosses the 03:00 AM rollover boundary: 30m on Dec 4, 20m on Dec 5
+  const start0230 = Math.floor(Date.parse('2026-12-05T02:30:00Z') / 1000);
+  const crossingSession = {
+    ...lateSession,
+    key: 'cross1',
+    s: start0230,
+    e: start0230 + 3000,
+    blocks: [[start0230, 3000] as [number, number]],
+  };
+
+  const idx = reindexSessions({ late1: lateSession, cross1: crossingSession }, {});
+  assert.equal(idx.byDay['2026-12-04']?.quant, 3000 + 1800);
+  assert.equal(idx.byDay['2026-12-05']?.quant, 1200);
+  assert.equal(idx.list['2026-12-04']?.length, 2);
+
+  // Manual focus log at 01:30 on study day 2026-12-04 should land on 2026-12-05 01:30 local -> indexed under 2026-12-04
+  const manualStartMs = computeManualStartMs({
+    day: '2026-12-04',
+    startTimeHHMM: '01:30',
+    totalMinutes: 45,
+    refToday: '2026-12-04',
+  });
+  const manualSess = createSessionFromInput({
+    startMs: manualStartMs,
+    minutes: 45,
+    track: 'res',
+    task: '',
+    note: 'Late paper notes',
+    src: 'typed',
+    type: 'work',
+  });
+  const manualIdx = reindexSessions({ [manualSess.key]: manualSess }, {});
+  assert.equal(manualIdx.byDay['2026-12-04']?.res, 45 * 60);
+  assert.equal(manualIdx.byDay['2026-12-03']?.res, undefined);
+
+  // Local recommendations recognize post-midnight hourNow >= 24 as late-night study day
+  const sched = makeSchedule({
+    fromW: 1,
+    done: {},
+    prior: BASE_PRIOR,
+    idx: manualIdx,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    live: true,
+  });
+  const lateRecs = computeLocalRecommendations({
+    day: '2026-12-04',
+    hourNow: 25.5,
+    idx: manualIdx,
+    schedule: sched,
+    doneMap: {},
+    priorMap: BASE_PRIOR,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+  });
+  assert.ok(lateRecs.windowSummary.includes('03:00 AM'));
+});
+
+test('cross-week task move supports any valid calendar date without ghosting across weeks', () => {
+  const emptyIdx = reindexSessions({}, {});
+
+  // 1. Invalid calendar date rejected cleanly
+  const invalid = planCrossWeekTaskMove({
+    taskId: 'u-sim1',
+    sourceDay: '2026-12-04',
+    targetDay: '2026-02-31',
+    taskHours: 1,
+    taskTrack: 'uni',
+    weekPlans: DEFAULT_MASTER_WEEK_PLANS,
+    taskSlices: DEFAULT_MASTER_SLICES,
+  });
+  assert.equal(invalid.changed, false);
+
+  // 2. Move a uni task from Week 1 Friday Dec 4 to Week 3 Wednesday Dec 16
+  const uniMove = planCrossWeekTaskMove({
+    taskId: 'u-sim1',
+    sourceDay: '2026-12-04',
+    targetDay: '2026-12-16',
+    taskHours: 1,
+    taskTrack: 'uni',
+    weekPlans: DEFAULT_MASTER_WEEK_PLANS,
+    taskSlices: DEFAULT_MASTER_SLICES,
+  });
+  assert.equal(uniMove.changed, true);
+  assert.equal(uniMove.isCrossWeek, true);
+  assert.equal(uniMove.sourceWeek, 1);
+  assert.equal(uniMove.targetWeek, 3);
+  assert.equal(uniMove.updatedWeekPlans['2026-11-28']?.['u-sim1'], undefined);
+  assert.equal(uniMove.updatedWeekPlans['2026-12-12']?.['u-sim1'], '2026-12-16');
+
+  const mergedPlansAfterUni = {
+    ...DEFAULT_MASTER_WEEK_PLANS,
+    ...uniMove.updatedWeekPlans,
+  };
+  assert.equal(findPinnedDayForTask(mergedPlansAfterUni, 'u-sim1'), '2026-12-16');
+
+  // 3. Move a queue-track task (res-p1-md) from Week 1 Friday Dec 4 to Week 2 Saturday Dec 5 (adjacent day across week edge)
+  const queueMove = planCrossWeekTaskMove({
+    taskId: 'res-p1-md',
+    sourceDay: '2026-12-04',
+    targetDay: '2026-12-05',
+    taskHours: 1.5,
+    taskTrack: 'res',
+    weekPlans: mergedPlansAfterUni,
+    taskSlices: DEFAULT_MASTER_SLICES,
+  });
+  assert.equal(queueMove.changed, true);
+  assert.equal(queueMove.isCrossWeek, true);
+  assert.equal(queueMove.sourceWeek, 1);
+  assert.equal(queueMove.targetWeek, 2);
+  assert.equal(queueMove.updatedWeekPlans['2026-11-28']?.['res-p1-md'], undefined);
+  assert.equal(queueMove.updatedWeekPlans['2026-12-05']?.['res-p1-md'], '2026-12-05');
+  assert.equal(queueMove.updatedTaskSlices?.[1], undefined);
+  assert.equal(queueMove.updatedTaskSlices?.[2], 1.5);
+
+  const nextWeekPlans = { ...mergedPlansAfterUni, ...queueMove.updatedWeekPlans };
+  const nextSlices = { ...DEFAULT_MASTER_SLICES, 'res-p1-md': queueMove.updatedTaskSlices! };
+
+  const sched = makeSchedule({
+    fromW: 1,
+    done: {},
+    prior: BASE_PRIOR,
+    idx: emptyIdx,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    taskSlices: nextSlices,
+    live: true,
+  });
+
+  // Verify board rendering across W1, W2, W3 with allWeekPlans: zero ghosts!
+  const w1Board = buildWeekDayBoard({
+    week: 1,
+    schedule: sched,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: {},
+    idx: emptyIdx,
+    allWeekPlans: nextWeekPlans,
+    refToday: '2026-12-04',
+  });
+  const w2Board = buildWeekDayBoard({
+    week: 2,
+    schedule: sched,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: {},
+    idx: emptyIdx,
+    allWeekPlans: nextWeekPlans,
+    refToday: '2026-12-04',
+  });
+  const w3Board = buildWeekDayBoard({
+    week: 3,
+    schedule: sched,
+    settings: { weekly: BASE_WEEKLY, tagMap: {} },
+    budgets: {},
+    custom: [],
+    doneMap: {},
+    idx: emptyIdx,
+    allWeekPlans: nextWeekPlans,
+    refToday: '2026-12-04',
+  });
+
+  assert.equal(w1Board.flatMap((c) => c.tasks).some((t) => t.id === 'u-sim1'), false);
+  assert.equal(w1Board.flatMap((c) => c.tasks).some((t) => t.id === 'res-p1-md'), false);
+  assert.ok(w2Board.find((c) => c.day === '2026-12-05')!.tasks.some((t) => t.id === 'res-p1-md'));
+  assert.ok(w3Board.find((c) => c.day === '2026-12-16')!.tasks.some((t) => t.id === 'u-sim1'));
 });

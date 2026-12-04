@@ -19,10 +19,45 @@ export const KIND_LABEL: Record<'teach' | 'exam' | 'break', string> = {
 
 export const pad = (n: number): string => String(n).padStart(2, '0');
 
+/** Study days run from 03:00 AM until 03:00 AM the next calendar day. */
+export const DAY_ROLLOVER_HOUR = 3;
+
 export const toDay = (d: Date): string =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-export const today = (): string => toDay(new Date());
+/** Converts a local Date to its logical study day (00:00–02:59 still counts as the previous day). */
+export const toLedgerDay = (d: Date): string => {
+  const shifted = new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    d.getHours() - DAY_ROLLOVER_HOUR,
+    d.getMinutes(),
+    d.getSeconds(),
+  );
+  return toDay(shifted);
+};
+
+/** Converts an epoch-seconds timestamp + tzOffsetMin to its logical study day (03:00 AM rollover). */
+export const ledgerDayFromEpoch = (epochSec: number, tzOffsetMin: number): string =>
+  new Date((epochSec + tzOffsetMin * 60 - DAY_ROLLOVER_HOUR * 3600) * 1000)
+    .toISOString()
+    .slice(0, 10);
+
+/** Logical hour within the 03:00–27:00 study day (00:30 -> 24.5, 02:30 -> 26.5, 03:00 -> 3.0). */
+export const currentLedgerHour = (d: Date = new Date()): number => {
+  const raw = d.getHours() + d.getMinutes() / 60;
+  return raw < DAY_ROLLOVER_HOUR ? raw + 24 : raw;
+};
+
+/** Validates a YYYY-MM-DD calendar date string (rejects invalid dates like 2026-02-31). */
+export const isValidDayString = (day: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const d = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day;
+};
+
+export const today = (now?: Date): string => toLedgerDay(now || new Date());
 
 export const addDays = (day: string, n: number): string => {
   const d = new Date(`${day}T00:00:00Z`);

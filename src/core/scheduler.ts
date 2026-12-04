@@ -37,9 +37,11 @@ import {
 import {
   addDays,
   curWeek,
+  DAY_ROLLOVER_HOUR,
   dowOf,
   hm2h,
   hrs,
+  ledgerDayFromEpoch,
   r05,
   r25,
   sumObj,
@@ -104,7 +106,7 @@ export function reindexSessions(
     const isRelax = s.type === 'rest' || s.track === 'relax';
     const tr = effectiveTrack(s, tagMap);
     const tz = s.tz || 0;
-    const day0 = new Date((s.s + tz * 60) * 1000).toISOString().slice(0, 10);
+    const day0 = ledgerDayFromEpoch(s.s, tz);
 
     // Always include in day list so timelines & daily logs show both focus and relaxing breaks
     (list[day0] = list[day0] || []).push({ key: k, month: s.month || day0.slice(0, 7), tr, s });
@@ -135,7 +137,7 @@ export function reindexSessions(
       let left = b[1];
       while (left > 0) {
         const L = new Date((t + tz * 60) * 1000);
-        const day = L.toISOString().slice(0, 10);
+        const day = ledgerDayFromEpoch(t, tz);
         const h = L.getUTCHours();
         const chunk = Math.min(left, 3600 - (L.getUTCMinutes() * 60 + L.getUTCSeconds()));
         if (chunk <= 0) break;
@@ -615,7 +617,9 @@ export function computeManualStartMs(params: {
   if (/^\d{2}:\d{2}$/.test(timeStr)) {
     const [hh, mm] = timeStr.split(':').map(Number);
     if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
-      return new Date(y, mo, d, hh, mm, 0).getTime();
+      // Times between 00:00 and 02:59 belong to the late-night tail of the selected study day (next calendar morning)
+      const dayOffset = hh < DAY_ROLLOVER_HOUR ? 1 : 0;
+      return new Date(y, mo, d + dayOffset, hh, mm, 0).getTime();
     }
   }
 

@@ -57,11 +57,13 @@ import {
 import { TaskRow } from './TaskRow';
 import { ReviewView } from './ReviewView';
 import { WeekController } from './WeekController';
+import { findPinnedDayForTask, type CrossWeekMovePlan } from '../core/weekBoard';
 
 interface CalendarViewProps {
   mode: CalendarMode;
   onModeChange: (m: CalendarMode) => void;
   week: number;
+  onSelectWeek: (w: number) => void;
   month: string; // YYYY-MM
   idx: IndexedLedger;
   schedule: ScheduleResult;
@@ -76,6 +78,12 @@ interface CalendarViewProps {
   onToggleDone: (id: string, done: boolean) => Promise<void>;
   onSaveTaskSlices: (taskId: string, weeks: Record<number, number>) => Promise<void>;
   onSaveWeekPlan: (weekStartDay: string, next: WeekDayAssignments) => Promise<void>;
+  onMoveTaskToDate: (params: {
+    taskId: string;
+    targetDay: string;
+    sourceDay?: string;
+    taskHours?: number;
+  }) => Promise<CrossWeekMovePlan>;
   onDeleteCustom: (id: string) => Promise<void>;
   onSaveWeekBudget: (weekStartDay: string, next: WeekBudgetOverride) => Promise<void>;
   onSaveReview: (
@@ -91,6 +99,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   mode,
   onModeChange,
   week,
+  onSelectWeek,
   month,
   idx,
   schedule,
@@ -105,6 +114,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onToggleDone,
   onSaveTaskSlices,
   onSaveWeekPlan,
+  onMoveTaskToDate,
   onDeleteCustom,
   onSaveWeekBudget,
   onSaveReview,
@@ -150,7 +160,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         ))}
       </div>
       <span className="text-xs text-[var(--muted)]">
-        Weeks start on Saturday · dual Gregorian &amp; Jalali dates
+        Weeks start on Saturday · days run until 03:00 AM · dual Gregorian &amp; Jalali dates
       </span>
     </div>
   );
@@ -305,8 +315,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           custom={custom}
           doneMap={doneMap}
           idx={idx}
-          overrides={weekPlans[ws]}
+          allWeekPlans={weekPlans}
           onSaveWeekPlan={onSaveWeekPlan}
+          onMoveTaskToDate={onMoveTaskToDate}
+          onSelectWeek={onSelectWeek}
           onToggleDone={onToggleDone}
           onStartTimer={onStartTimer}
           onJumpToFocus={onJumpToFocus}
@@ -393,8 +405,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           loggedHours={loggedHoursForTask(id, priorMap, idx.byTask)}
                           planThisWeek={items[id].plan}
                           didThisWeek={items[id].did}
+                          pinnedDay={findPinnedDayForTask(weekPlans, id)}
                           isSlicedThisWeek={items[id].sliced}
                           slices={taskSlices[id]}
+                          onMoveToDate={async (taskId, targetDay) => {
+                            const plan = await onMoveTaskToDate({
+                              taskId,
+                              targetDay,
+                              taskHours: items[id].plan || task.h,
+                            });
+                            if (plan.changed) {
+                              notify(
+                                `Moved "${task.t}" to ${DOW[dowOf(targetDay)]} ${fmtDay(targetDay)} (Week ${weekNo(targetDay)}).`,
+                              );
+                            }
+                          }}
                           onSaveSlices={async (taskId, weeks) => {
                             await onSaveTaskSlices(taskId, weeks);
                             notify(`Updated week slices for "${task.t}".`);

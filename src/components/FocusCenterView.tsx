@@ -31,7 +31,9 @@ import type {
 import { PLAN_TRACKS, TASKS, TR, TRACKS, trackColor } from '../core/programData';
 import {
   addDays,
+  currentLedgerHour,
   curWeek,
+  DAY_ROLLOVER_HOUR,
   DOW,
   dowOf,
   fh,
@@ -183,8 +185,8 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
     [track, schedule, doneMap, custom, taskId],
   );
 
-  // Instant time-of-day local recommendations
-  const currentHour = new Date().getHours() + new Date().getMinutes() / 60;
+  // Instant time-of-day local recommendations (03:00–03:00 study day)
+  const currentHour = currentLedgerHour();
   const localRecs = useMemo(
     () =>
       computeLocalRecommendations({
@@ -215,6 +217,7 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
       doneMap,
       idx,
       overrides: weekPlans[ws],
+      allWeekPlans: weekPlans,
       refToday: today(),
     });
     const col = board.find((c) => c.day === day);
@@ -908,11 +911,11 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
               ]}
             />
 
-            {/* 24h Day Timeline */}
+            {/* 03:00–03:00 Study Day Timeline */}
             <section className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4">
               <h3 className="font-display text-sm font-semibold m-0">The day</h3>
               <p className="text-xs text-[var(--muted)] mt-0.5 mb-3">
-                Classes on top, focus and relaxing breaks below, placed by clock time.
+                Classes on top, focus and relaxing breaks below (03:00–03:00 study day).
               </p>
               <DayTimelineChart day={day} idx={idx} custom={custom} />
               <TrackLegend tracks={activeTracks} />
@@ -1011,6 +1014,7 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
                             <div className="text-xs text-[var(--muted)] mt-0.5">
                               <span className="font-mono-num">
                                 {pad(L.getUTCHours())}:{pad(L.getUTCMinutes())}
+                                {L.getUTCHours() < DAY_ROLLOVER_HOUR ? ' (+1d)' : ''}
                               </span>
                               {' · '}
                               <span>{s.src === 'seed' ? 'Starter' : s.src}</span>

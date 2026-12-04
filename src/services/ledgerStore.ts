@@ -49,9 +49,10 @@ import {
   PLAN_TRACKS,
 } from '../core/programData';
 import { MASTER_PLAN_VERSION } from '../core/masterPlanSync';
-import { getBaselineSchedule, makeSchedule, reindexSessions } from '../core/scheduler';
+import { getBaselineSchedule, makeSchedule, reindexSessions, resolveTask } from '../core/scheduler';
 import { computeGamification } from '../core/gamification';
 import { curWeek } from '../core/dates';
+import { planCrossWeekTaskMove, type CrossWeekMovePlan } from '../core/weekBoard';
 
 const LOCAL_KEY = 'pl-ledger-v3';
 const LEGACY_KEY = 'pl-ledger-v2';
@@ -480,7 +481,7 @@ export function useLedgerStore(notify: (msg: string) => void) {
                     cleanWeeks[wNum] = h;
                   }
                 });
-                if (Object.keys(cleanWeeks).length > 0) {
+                if (Object.keys(cleanWeeks).length > 0 || d.id in DEFAULT_MASTER_SLICES) {
                   next[d.id] = cleanWeeks;
                 }
               });
@@ -513,7 +514,7 @@ export function useLedgerStore(notify: (msg: string) => void) {
                     clean[tid] = dayVal;
                   }
                 });
-                if (Object.keys(clean).length > 0) {
+                if (Object.keys(clean).length > 0 || d.id in DEFAULT_MASTER_WEEK_PLANS) {
                   next[d.id] = clean;
                 }
               });
@@ -796,11 +797,12 @@ export function useLedgerStore(notify: (msg: string) => void) {
       });
 
       const hasAny = Object.keys(cleanWeeks).length > 0;
-      const existed = Boolean(state.taskSlices[cleanId]);
+      const keepDoc = hasAny || cleanId in DEFAULT_MASTER_SLICES;
+      const existed = cleanId in state.taskSlices;
 
       setState((prev) => {
         const next = { ...prev.taskSlices };
-        if (hasAny) next[cleanId] = cleanWeeks;
+        if (keepDoc) next[cleanId] = cleanWeeks;
         else delete next[cleanId];
         return { ...prev, taskSlices: next };
       });
@@ -810,7 +812,7 @@ export function useLedgerStore(notify: (msg: string) => void) {
         try {
           await ensureUserDoc(user.uid);
           const ref = doc(db, 'users', user.uid, 'taskSlices', cleanId);
-          if (!hasAny) {
+          if (!keepDoc) {
             if (existed) await deleteDoc(ref);
           } else if (existed) {
             await updateDoc(ref, {
@@ -852,11 +854,12 @@ export function useLedgerStore(notify: (msg: string) => void) {
       }
 
       const hasAny = count > 0;
-      const existed = Boolean(state.weekPlans[weekStartDay]);
+      const keepDoc = hasAny || weekStartDay in DEFAULT_MASTER_WEEK_PLANS;
+      const existed = weekStartDay in state.weekPlans;
 
       setState((prev) => {
         const next = { ...prev.weekPlans };
-        if (hasAny) next[weekStartDay] = clean;
+        if (keepDoc) next[weekStartDay] = clean;
         else delete next[weekStartDay];
         return { ...prev, weekPlans: next };
       });
@@ -866,7 +869,7 @@ export function useLedgerStore(notify: (msg: string) => void) {
         try {
           await ensureUserDoc(user.uid);
           const ref = doc(db, 'users', user.uid, 'weekPlans', weekStartDay);
-          if (!hasAny) {
+          if (!keepDoc) {
             if (existed) await deleteDoc(ref);
           } else if (existed) {
             await updateDoc(ref, {
@@ -888,6 +891,45 @@ export function useLedgerStore(notify: (msg: string) => void) {
       }
     },
     [state.weekPlans, user, ensureUserDoc],
+  );
+
+  const moveTaskToDate = useCallback(
+    async (params: {
+      taskId: string;
+      targetDay: string;
+      sourceDay?: string;
+      taskHours?: number;
+    }): Promise<CrossWeekMovePlan> => {
+      const def = resolveTask(params.taskId, state.custom);
+      const taskTrack: PlanTrackId =
+        def && PLAN_TRACKS.includes(def.track as PlanTrackId)
+          ? (def.track as PlanTrackId)
+          : 'quant';
+      const taskHours = params.taskHours ?? def?.h ?? 1;
+
+      const plan = planCrossWeekTaskMove({
+        taskId: params.taskId,
+        sourceDay: params.sourceDay,
+        targetDay: params.targetDay,
+        taskHours,
+        taskTrack,
+        weekPlans: effectiveWeekPlans,
+        taskSlices: effectiveTaskSlices,
+      });
+
+      if (!plan.changed) return plan;
+
+      for (const [wsKey, assignments] of Object.entries(plan.updatedWeekPlans)) {
+        await saveWeekPlan(wsKey, assignments);
+      }
+
+      if (plan.updatedTaskSlices !== undefined) {
+        await saveTaskSlices(params.taskId, plan.updatedTaskSlices);
+      }
+
+      return plan;
+    },
+    [state.custom, effectiveWeekPlans, effectiveTaskSlices, saveWeekPlan, saveTaskSlices],
   );
 
   const setWeeklyHours = useCallback(
@@ -1250,6 +1292,7 @@ export function useLedgerStore(notify: (msg: string) => void) {
     toggleTaskDone,
     saveTaskSlices,
     saveWeekPlan,
+    moveTaskToDate,
     setWeeklyHours,
     setTagMapping,
     saveWeekBudget,

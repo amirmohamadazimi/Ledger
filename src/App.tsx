@@ -544,6 +544,7 @@ export default function App() {
               mode={calendarMode}
               onModeChange={setCalendarMode}
               week={week}
+              onSelectWeek={setWeek}
               month={month}
               idx={store.idx}
               schedule={store.schedule}
@@ -558,6 +559,7 @@ export default function App() {
               onToggleDone={store.toggleTaskDone}
               onSaveTaskSlices={store.saveTaskSlices}
               onSaveWeekPlan={store.saveWeekPlan}
+              onMoveTaskToDate={store.moveTaskToDate}
               onDeleteCustom={store.deleteCustomTask}
               onSaveWeekBudget={store.saveWeekBudget}
               onSaveReview={store.saveWeekReview}
@@ -577,8 +579,10 @@ export default function App() {
               priorMap={store.state.progress.prior}
               custom={store.state.custom}
               taskSlices={store.state.taskSlices}
+              weekPlans={store.state.weekPlans}
               onToggleDone={store.toggleTaskDone}
               onSaveTaskSlices={store.saveTaskSlices}
+              onMoveTaskToDate={store.moveTaskToDate}
               onAddCustomTask={store.addCustomTask}
               onDeleteCustom={store.deleteCustomTask}
               notify={notify}

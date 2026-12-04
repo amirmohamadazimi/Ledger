@@ -8,7 +8,7 @@ import type {
   LedgerSettings,
 } from '../core/types';
 import { PERIODS, PLAN_TRACKS, TR, TRACKS, trackColor } from '../core/programData';
-import { addDays, curWeek, DOW, fh, fmtDay, fmtJ, fmtRange, hm2h, hrs, pad, sumObj, today, weekStart } from '../core/dates';
+import { addDays, curWeek, DAY_ROLLOVER_HOUR, DOW, fh, fmtDay, fmtJ, fmtRange, hm2h, hrs, pad, sumObj, today, weekStart } from '../core/dates';
 import { budgetOf, classesOn, dayTargetOf, queryRange, resolveTask } from '../core/scheduler';
 import type { TaskDef } from '../core/types';
 
@@ -277,8 +277,10 @@ export const DayTimelineChart: React.FC<{
   const H = 104;
   const L = 6;
   const R = 6;
-  const x = (h: number) => L + ((W - L - R) * h) / 24;
-  const hours = [0, 3, 6, 9, 12, 15, 18, 21, 24];
+  const startH = DAY_ROLLOVER_HOUR;
+  const endH = DAY_ROLLOVER_HOUR + 24;
+  const x = (h: number) => L + ((W - L - R) * (h - startH)) / 24;
+  const hours = [3, 6, 9, 12, 15, 18, 21, 24, 27];
   const cls = classesOn(day);
   const entries = idx.list[day] || [];
 
@@ -287,11 +289,18 @@ export const DayTimelineChart: React.FC<{
       <svg className="block w-full h-auto overflow-visible" viewBox={`0 0 ${W} ${H}`}>
         {hours.map((h) => (
           <g key={h}>
-            <line x1={x(h)} x2={x(h)} y1="10" y2={H - 18} stroke="var(--line)" />
+            <line
+              x1={x(h)}
+              x2={x(h)}
+              y1="10"
+              y2={H - 18}
+              stroke="var(--line)"
+              strokeDasharray={h === 24 ? '2 2' : undefined}
+            />
             <text
               x={x(h)}
               y={H - 5}
-              textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}
+              textAnchor={h === startH ? 'start' : h === endH ? 'end' : 'middle'}
               fill="var(--muted)"
               fontSize="10"
               fontFamily="var(--font-mono)"
@@ -309,8 +318,10 @@ export const DayTimelineChart: React.FC<{
         </text>
 
         {cls.map((c, idxC) => {
-          const a = hm2h(c.s);
-          const b = hm2h(c.e);
+          const rawA = hm2h(c.s);
+          const rawB = hm2h(c.e);
+          const a = rawA < startH ? rawA + 24 : rawA;
+          const b = rawB < startH ? rawB + 24 : rawB;
           const tipText = `${c.n}\n${c.s} to ${c.e}\n${c.at}`;
           return (
             <rect
@@ -337,10 +348,12 @@ export const DayTimelineChart: React.FC<{
           const blocks = s.blocks?.length ? s.blocks : [[s.s, s.focus || 0]];
           return blocks.map((b, bi) => {
             const Lc = new Date((b[0] + tz * 60) * 1000);
-            const a = Lc.getUTCHours() + Lc.getUTCMinutes() / 60;
-            const dur = Math.min(b[1] / 3600, 24 - a);
+            const rawHour = Lc.getUTCHours() + Lc.getUTCMinutes() / 60;
+            const a = rawHour < startH ? rawHour + 24 : rawHour;
+            const dur = Math.max(0, Math.min(b[1] / 3600, endH - a));
             const t = resolveTask(s.task, custom);
-            const tipText = `${TR[e.tr].name} · ${fh(b[1] / 3600)}\n${pad(Lc.getUTCHours())}:${pad(Lc.getUTCMinutes())}${t ? `\n${t.t}` : ''}`;
+            const lateSuffix = rawHour < startH ? ' (+1d)' : '';
+            const tipText = `${TR[e.tr].name} · ${fh(b[1] / 3600)}\n${pad(Lc.getUTCHours())}:${pad(Lc.getUTCMinutes())}${lateSuffix}${t ? `\n${t.t}` : ''}`;
             return (
               <rect
                 key={`${e.key}-${bi}`}

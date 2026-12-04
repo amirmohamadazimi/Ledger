@@ -6,11 +6,28 @@ import type {
   PlanTrackId,
   ScheduleResult,
   TaskDef,
+  TaskSlicesMap,
   WeekBudgetOverride,
   WeekDayAssignments,
+  WeekDayPlansMap,
 } from './types';
 import { MILES, PLAN_TRACKS, TR } from './programData';
-import { addDays, curWeek, DOW, dowOf, fh, fmtDay, fmtJ, hrs, sumObj, today, weekStart } from './dates';
+import {
+  addDays,
+  curWeek,
+  DOW,
+  dowOf,
+  fh,
+  fmtDay,
+  fmtJ,
+  hrs,
+  isValidDayString,
+  sumObj,
+  today,
+  weekNo,
+  weekStart,
+  weekStartOf,
+} from './dates';
 import {
   budgetOf,
   classHoursOn,
@@ -60,6 +77,140 @@ export function moveTaskToDay(
   return next;
 }
 
+/** Finds any explicitly pinned YYYY-MM-DD day for a task across all weeks. */
+export function findPinnedDayForTask(
+  weekPlans: WeekDayPlansMap | undefined,
+  taskId: string,
+): string | null {
+  if (!weekPlans || !taskId) return null;
+  for (const assignments of Object.values(weekPlans)) {
+    const pinned = assignments?.[taskId];
+    if (pinned && isValidDayString(pinned)) return pinned;
+  }
+  return null;
+}
+
+export interface CrossWeekMovePlan {
+  changed: boolean;
+  sourceDay: string;
+  targetDay: string;
+  sourceWs: string;
+  targetWs: string;
+  sourceWeek: number;
+  targetWeek: number;
+  isCrossWeek: boolean;
+  updatedWeekPlans: Record<string, WeekDayAssignments>;
+  updatedTaskSlices?: Record<number, number>;
+}
+
+/**
+ * Pure planner for moving any task from its current day (or unpinned state) to ANY valid calendar day,
+ * whether inside the same week or across any other week in the schedule.
+ */
+export function planCrossWeekTaskMove(params: {
+  taskId: string;
+  sourceDay?: string;
+  targetDay: string;
+  taskHours: number;
+  taskTrack: PlanTrackId;
+  weekPlans: WeekDayPlansMap;
+  taskSlices: TaskSlicesMap;
+}): CrossWeekMovePlan {
+  const { taskId, targetDay, taskHours, taskTrack, weekPlans, taskSlices } = params;
+  const fallbackSourceDay = params.sourceDay || findPinnedDayForTask(weekPlans, taskId) || '';
+
+  if (!taskId || !isValidDayString(targetDay) || fallbackSourceDay === targetDay) {
+    const ws = isValidDayString(targetDay) ? weekStartOf(targetDay) : '';
+    const w = isValidDayString(targetDay) ? weekNo(targetDay) : 0;
+    return {
+      changed: false,
+      sourceDay: fallbackSourceDay,
+      targetDay,
+      sourceWs: fallbackSourceDay && isValidDayString(fallbackSourceDay) ? weekStartOf(fallbackSourceDay) : ws,
+      targetWs: ws,
+      sourceWeek: fallbackSourceDay && isValidDayString(fallbackSourceDay) ? weekNo(fallbackSourceDay) : w,
+      targetWeek: w,
+      isCrossWeek: false,
+      updatedWeekPlans: {},
+    };
+  }
+
+  const targetWs = weekStartOf(targetDay);
+  const targetWeek = weekNo(targetDay);
+  const hasValidSource = isValidDayString(fallbackSourceDay);
+  const sourceWs = hasValidSource ? weekStartOf(fallbackSourceDay) : targetWs;
+  const sourceWeek = hasValidSource ? weekNo(fallbackSourceDay) : targetWeek;
+  const isCrossWeek = hasValidSource ? sourceWs !== targetWs : false;
+
+  const updatedWeekPlans: Record<string, WeekDayAssignments> = {};
+
+  // Remove any stale pin of this task from other weeks so it never ghosts in two weeks at once
+  for (const [wsKey, assignments] of Object.entries(weekPlans || {})) {
+    if (wsKey !== targetWs && assignments && taskId in assignments) {
+      const cleaned = { ...assignments };
+      delete cleaned[taskId];
+      updatedWeekPlans[wsKey] = cleaned;
+    }
+  }
+
+  // Ensure the source week is also cleaned if it had an override
+  if (isCrossWeek && weekPlans[sourceWs] && taskId in weekPlans[sourceWs]) {
+    const cleaned = { ...(updatedWeekPlans[sourceWs] || weekPlans[sourceWs]) };
+    delete cleaned[taskId];
+    updatedWeekPlans[sourceWs] = cleaned;
+  }
+
+  // Pin task onto the exact target day in the target week
+  updatedWeekPlans[targetWs] = {
+    ...(weekPlans[targetWs] || {}),
+    [taskId]: targetDay,
+  };
+
+  // For queue-track tasks moving across weeks (or being pinned to a specific week),
+  // align taskSlices so the scheduler & week budget follow the move cleanly.
+  let updatedTaskSlices: Record<number, number> | undefined;
+  const existingSlices = taskSlices[taskId] ? { ...taskSlices[taskId] } : {};
+  const existingSliceWeeks = Object.keys(existingSlices).map(Number);
+
+  if (taskTrack !== 'uni') {
+    const cleanHours = Math.max(0.25, Math.round((taskHours || 1) * 4) / 4);
+    if (isCrossWeek) {
+      const movedHours = existingSlices[sourceWeek] ?? cleanHours;
+      delete existingSlices[sourceWeek];
+      if (targetWeek >= 1 && targetWeek <= 160) {
+        existingSlices[targetWeek] =
+          Math.round(((existingSlices[targetWeek] || 0) + movedHours) * 4) / 4;
+      }
+      updatedTaskSlices = existingSlices;
+    } else if (!hasValidSource && targetWeek >= 1 && targetWeek <= 160) {
+      // Moving from the Tasks list (no specific source day): if task had a single-week slice elsewhere, shift it
+      if (existingSliceWeeks.length === 1 && existingSliceWeeks[0] !== targetWeek) {
+        const oldW = existingSliceWeeks[0];
+        const movedHours = existingSlices[oldW] ?? cleanHours;
+        delete existingSlices[oldW];
+        existingSlices[targetWeek] = movedHours;
+        updatedTaskSlices = existingSlices;
+      } else if (existingSliceWeeks.length === 0) {
+        existingSlices[targetWeek] = cleanHours;
+        updatedTaskSlices = existingSlices;
+      }
+    }
+  }
+
+  return {
+    changed: true,
+    sourceDay: fallbackSourceDay,
+    targetDay,
+    sourceWs,
+    targetWs,
+    sourceWeek,
+    targetWeek,
+    isCrossWeek,
+    updatedWeekPlans,
+    updatedTaskSlices,
+  };
+}
+
 export function buildWeekDayBoard(params: {
   week: number;
   schedule: ScheduleResult;
@@ -69,14 +220,29 @@ export function buildWeekDayBoard(params: {
   doneMap: Record<string, number>;
   idx: IndexedLedger;
   overrides?: WeekDayAssignments;
+  allWeekPlans?: WeekDayPlansMap;
   refToday?: string;
 }): WeekDayColumn[] {
-  const { week, schedule, settings, budgets, custom, doneMap, idx, overrides } = params;
+  const { week, schedule, settings, budgets, custom, doneMap, idx, allWeekPlans } = params;
   const ws = weekStart(week);
+  const overrides = params.overrides ?? allWeekPlans?.[ws];
   const td = params.refToday || today();
   const cw = curWeek(td);
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   const validDaySet = new Set(days);
+
+  // Build set of task IDs explicitly pinned into OTHER weeks so we never duplicate an auto-placed task
+  const pinnedInOtherWeek = new Set<string>();
+  if (allWeekPlans) {
+    for (const [otherWs, assignments] of Object.entries(allWeekPlans)) {
+      if (otherWs === ws || !assignments) continue;
+      for (const [tid, pinnedDay] of Object.entries(assignments)) {
+        if (pinnedDay && isValidDayString(pinnedDay) && !validDaySet.has(pinnedDay)) {
+          pinnedInOtherWeek.add(tid);
+        }
+      }
+    }
+  }
 
   const columns: WeekDayColumn[] = days.map((d) => {
     const cls = classesOn(d);
@@ -126,6 +292,15 @@ export function buildWeekDayBoard(params: {
           : [];
 
     plannedList.forEach((sl) => {
+      // If the user explicitly pinned this task to a day in another week and it isn't explicitly sliced here, skip auto-placement
+      if (
+        pinnedInOtherWeek.has(sl.id) &&
+        !overrides?.[sl.id] &&
+        !sl.sliced &&
+        !worked[sl.id]
+      ) {
+        return;
+      }
       const def = resolveTask(sl.id, custom);
       if (!def) return;
       taskMap.set(sl.id, {
@@ -158,7 +333,7 @@ export function buildWeekDayBoard(params: {
   });
 
   // Also include any valid task explicitly pinned into this week's day-plan overrides
-  // (e.g. Master Plan University crunch deliverables pinned to Dec 3–10)
+  // (e.g. Master Plan University crunch deliverables or tasks moved from another week)
   if (overrides) {
     for (const [taskId, forcedDay] of Object.entries(overrides)) {
       if (!validDaySet.has(forcedDay) || taskMap.has(taskId)) continue;

@@ -232,6 +232,8 @@ export function computeLocalRecommendations(params: {
     windowSummary = 'Afternoon focus window — match a 50/10 cycle to your remaining target tracks today.';
   } else if (hourNow < 21) {
     windowSummary = 'Evening window — wrap up today’s target tracks or make steady headway on SCF and Research.';
+  } else if (hourNow >= 24) {
+    windowSummary = 'Late night (study day runs until 03:00 AM) — wrap up focused tasks or log a 10m relax reset before sleep.';
   } else {
     windowSummary = 'Late evening — keep blocks concise, review notes, or take a 10m relax reset before wrapping up.';
   }

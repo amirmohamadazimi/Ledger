@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ExternalLink, Plus, Scissors, Trash2, X } from 'lucide-react';
+import { Calendar, ExternalLink, Plus, Scissors, Trash2, X } from 'lucide-react';
 import type { TaskDef } from '../core/types';
-import { curWeek, fh } from '../core/dates';
+import { addDays, curWeek, DOW, dowOf, fh, fmtDay, fmtJ, isValidDayString, today, weekNo } from '../core/dates';
 
 interface TaskRowProps {
   task: TaskDef;
@@ -10,9 +10,11 @@ interface TaskRowProps {
   planThisWeek?: number;
   didThisWeek?: number;
   whenLabel?: string;
+  pinnedDay?: string | null;
   isSlicedThisWeek?: boolean;
   slices?: Record<number, number>;
   onSaveSlices?: (taskId: string, weeks: Record<number, number>) => Promise<void>;
+  onMoveToDate?: (taskId: string, targetDay: string) => Promise<void>;
   onToggleDone?: (id: string, next: boolean) => void;
   onDeleteCustom?: (id: string) => void;
 }
@@ -29,14 +31,19 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   planThisWeek,
   didThisWeek,
   whenLabel,
+  pinnedDay,
   isSlicedThisWeek,
   slices,
   onSaveSlices,
+  onMoveToDate,
   onToggleDone,
   onDeleteCustom,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingSlices, setEditingSlices] = useState(false);
+  const [editingDate, setEditingDate] = useState(false);
+  const [draftDate, setDraftDate] = useState('');
+  const [dateError, setDateError] = useState('');
   const [draftRows, setDraftRows] = useState<DraftSliceRow[]>([]);
   const [sliceError, setSliceError] = useState('');
 
@@ -45,6 +52,25 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   const over = est > 0 && loggedHours > est * 1.15;
   const showCheckbox = task.track !== 'uni' && Boolean(onToggleDone);
   const canSlice = task.track !== 'uni' && !done && !task.opt && Boolean(onSaveSlices);
+  const canMoveDate = !done && !task.opt && Boolean(onMoveToDate);
+
+  const openDateEditor = () => {
+    setDateError('');
+    setDraftDate(pinnedDay && isValidDayString(pinnedDay) ? pinnedDay : today());
+    setEditingSlices(false);
+    setEditingDate(true);
+  };
+
+  const handleSaveDate = async () => {
+    if (!onMoveToDate) return;
+    if (!isValidDayString(draftDate)) {
+      setDateError('Choose a valid calendar date.');
+      return;
+    }
+    setDateError('');
+    await onMoveToDate(task.id, draftDate);
+    setEditingDate(false);
+  };
 
   const sliceEntries = slices
     ? Object.entries(slices)
@@ -132,6 +158,13 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   } else if (loggedHours > 0) {
     metaParts.push(<span key="tot">{fh(loggedHours)} total</span>);
   }
+  if (pinnedDay && isValidDayString(pinnedDay)) {
+    metaParts.push(
+      <span key="pinned" className="text-[var(--accent)] font-medium">
+        Scheduled: {DOW[dowOf(pinnedDay)]} {fmtDay(pinnedDay)} (W{weekNo(pinnedDay)})
+      </span>,
+    );
+  }
   if (sliceEntries.length > 0) {
     metaParts.push(
       <span key="slices" className="text-[var(--accent)] font-medium">
@@ -209,10 +242,31 @@ export const TaskRow: React.FC<TaskRowProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {canMoveDate && (
+            <button
+              type="button"
+              onClick={() => (editingDate ? setEditingDate(false) : openDateEditor())}
+              aria-expanded={editingDate}
+              aria-label={`Move ${task.t} to any date`}
+              className={`inline-flex items-center gap-1 min-h-[32px] px-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                editingDate || Boolean(pinnedDay)
+                  ? 'text-[var(--accent)] bg-[var(--accent-soft)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--soft)]'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Move date</span>
+            </button>
+          )}
+
           {canSlice && (
             <button
               type="button"
-              onClick={() => (editingSlices ? setEditingSlices(false) : openSliceEditor())}
+              onClick={() => {
+                setEditingDate(false);
+                if (editingSlices) setEditingSlices(false);
+                else openSliceEditor();
+              }}
               aria-expanded={editingSlices}
               aria-label={`Slice hours across weeks for ${task.t}`}
               className={`inline-flex items-center gap-1 min-h-[32px] px-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
@@ -249,6 +303,77 @@ export const TaskRow: React.FC<TaskRowProps> = ({
           )}
         </div>
       </div>
+
+      {/* Inline Move to Any Date Picker */}
+      {editingDate && canMoveDate && (
+        <div className="mt-2.5 ml-0 sm:ml-9 p-3 rounded-lg border border-[var(--line)] bg-[var(--bg)] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--ink)]">
+              Move task to any date
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { label: 'Today', day: today() },
+                { label: 'Tomorrow', day: addDays(today(), 1) },
+                { label: '+1 week', day: addDays(today(), 7) },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => {
+                    setDraftDate(opt.day);
+                    setDateError('');
+                  }}
+                  className="px-2 py-1 rounded border border-[var(--line)] bg-[var(--panel)] text-[11px] font-medium text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              value={draftDate}
+              onChange={(e) => {
+                setDraftDate(e.target.value);
+                setDateError('');
+              }}
+              aria-label={`Target date for ${task.t}`}
+              className="min-h-[36px] px-2.5 rounded-md border border-[var(--line)] bg-[var(--panel)] font-mono-num text-xs text-[var(--ink)]"
+            />
+            {isValidDayString(draftDate) && (
+              <span className="text-xs font-mono-num text-[var(--muted)]">
+                {DOW[dowOf(draftDate)]} {fmtDay(draftDate)} · {fmtJ(draftDate)} · W{weekNo(draftDate)}
+              </span>
+            )}
+          </div>
+
+          {dateError && (
+            <p role="alert" className="text-xs font-medium text-[var(--bad)] m-0">
+              {dateError}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setEditingDate(false)}
+              className="min-h-[32px] px-3 rounded-md border border-[var(--line)] bg-[var(--panel)] text-xs font-medium text-[var(--ink)] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveDate}
+              className="min-h-[32px] px-3.5 rounded-md bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold cursor-pointer"
+            >
+              Move to date
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Inline Cross-Week Hour Slicer */}
       {editingSlices && canSlice && (

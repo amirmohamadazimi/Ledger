@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, GripVertical, Play, RotateCcw } from 'lucide-react';
+import {
+  ArrowRight,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  GripVertical,
+  Play,
+  RotateCcw,
+  X,
+} from 'lucide-react';
 import type {
   ActiveTimer,
   IndexedLedger,
@@ -8,10 +17,26 @@ import type {
   TaskDef,
   WeekBudgetOverride,
   WeekDayAssignments,
+  WeekDayPlansMap,
 } from '../core/types';
 import { TR, trackColor } from '../core/programData';
-import { fh, weekStart } from '../core/dates';
-import { buildWeekDayBoard, moveTaskToDay, type WeekBoardTaskItem } from '../core/weekBoard';
+import {
+  addDays,
+  DOW,
+  dowOf,
+  fh,
+  fmtDay,
+  fmtJ,
+  isValidDayString,
+  today,
+  weekNo,
+  weekStart,
+} from '../core/dates';
+import {
+  buildWeekDayBoard,
+  type CrossWeekMovePlan,
+  type WeekBoardTaskItem,
+} from '../core/weekBoard';
 
 interface WeekControllerProps {
   week: number;
@@ -21,12 +46,30 @@ interface WeekControllerProps {
   custom: TaskDef[];
   doneMap: Record<string, number>;
   idx: IndexedLedger;
-  overrides?: WeekDayAssignments;
+  allWeekPlans: WeekDayPlansMap;
   onSaveWeekPlan: (weekStartDay: string, next: WeekDayAssignments) => Promise<void>;
+  onMoveTaskToDate: (params: {
+    taskId: string;
+    targetDay: string;
+    sourceDay?: string;
+    taskHours?: number;
+  }) => Promise<CrossWeekMovePlan>;
+  onSelectWeek?: (week: number) => void;
   onToggleDone: (id: string, done: boolean) => Promise<void>;
   onStartTimer?: (timer: ActiveTimer) => Promise<void>;
   onJumpToFocus?: () => void;
   notify: (msg: string) => void;
+}
+
+interface PickingTaskState {
+  task: WeekBoardTaskItem;
+  sourceDay: string;
+}
+
+interface RecentCrossMoveNotice {
+  taskTitle: string;
+  targetDay: string;
+  targetWeek: number;
 }
 
 export const WeekController: React.FC<WeekControllerProps> = ({
@@ -37,8 +80,10 @@ export const WeekController: React.FC<WeekControllerProps> = ({
   custom,
   doneMap,
   idx,
-  overrides,
+  allWeekPlans,
   onSaveWeekPlan,
+  onMoveTaskToDate,
+  onSelectWeek,
   onToggleDone,
   onStartTimer,
   onJumpToFocus,
@@ -46,8 +91,14 @@ export const WeekController: React.FC<WeekControllerProps> = ({
 }) => {
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   const [dragOverDay, setDragOverDay] = useState<string | null>(null);
+  const [pickingTask, setPickingTask] = useState<PickingTaskState | null>(null);
+  const [draftDate, setDraftDate] = useState<string>('');
+  const [dateError, setDateError] = useState<string>('');
+  const [recentCrossMove, setRecentCrossMove] = useState<RecentCrossMoveNotice | null>(null);
 
   const ws = weekStart(week);
+  const overrides = allWeekPlans[ws];
+
   const columns = useMemo(
     () =>
       buildWeekDayBoard({
@@ -59,31 +110,85 @@ export const WeekController: React.FC<WeekControllerProps> = ({
         doneMap,
         idx,
         overrides,
+        allWeekPlans,
       }),
-    [week, schedule, settings, budgets, custom, doneMap, idx, overrides],
+    [week, schedule, settings, budgets, custom, doneMap, idx, overrides, allWeekPlans],
   );
 
-  const validDays = useMemo(() => columns.map((c) => c.day), [columns]);
+  const nextWeekOptions = useMemo(() => {
+    const nextWs = addDays(ws, 7);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(nextWs, i);
+      return {
+        day: d,
+        label: `${DOW[dowOf(d)]} ${fmtDay(d)}`,
+      };
+    });
+  }, [ws]);
+
   const overrideCount = Object.keys(overrides || {}).length;
   const totalTasks = columns.reduce((s, c) => s + c.tasks.length, 0);
 
-  const commitMove = async (taskId: string, targetDay: string, taskTitle?: string) => {
-    const targetCol = columns.find((c) => c.day === targetDay);
-    if (!targetCol) return;
-    const currentCol = columns.find((c) => c.tasks.some((t) => t.id === taskId));
-    if (currentCol?.day === targetDay) return;
+  const commitMove = async (
+    task: Pick<WeekBoardTaskItem, 'id' | 'title' | 'hours'>,
+    sourceDay: string,
+    targetDay: string,
+    openTargetWeek = false,
+  ) => {
+    if (!isValidDayString(targetDay) || sourceDay === targetDay) return;
 
-    const next = moveTaskToDay(overrides, taskId, targetDay, validDays);
-    await onSaveWeekPlan(ws, next);
-    notify(
-      taskTitle
-        ? `Moved "${taskTitle}" to ${targetCol.dow} ${targetCol.dateLabel}.`
-        : `Moved task to ${targetCol.dow} ${targetCol.dateLabel}.`,
-    );
+    const plan = await onMoveTaskToDate({
+      taskId: task.id,
+      sourceDay,
+      targetDay,
+      taskHours: task.hours,
+    });
+    if (!plan.changed) return;
+
+    const dayLabel = `${DOW[dowOf(targetDay)]} ${fmtDay(targetDay)}`;
+    const targetW = plan.targetWeek;
+
+    if (plan.isCrossWeek) {
+      if (openTargetWeek && onSelectWeek && targetW >= 1) {
+        setRecentCrossMove(null);
+        onSelectWeek(targetW);
+      } else {
+        setRecentCrossMove({
+          taskTitle: task.title,
+          targetDay,
+          targetWeek: targetW,
+        });
+      }
+      notify(`Moved "${task.title}" to ${dayLabel} (Week ${targetW}).`);
+    } else {
+      notify(`Moved "${task.title}" to ${dayLabel}.`);
+    }
+  };
+
+  const openDatePicker = (task: WeekBoardTaskItem, sourceDay: string) => {
+    setPickingTask({ task, sourceDay });
+    setDraftDate(sourceDay);
+    setDateError('');
+  };
+
+  const handleConfirmDateModal = async (openTargetWeek: boolean) => {
+    if (!pickingTask) return;
+    if (!isValidDayString(draftDate)) {
+      setDateError('Choose a valid calendar date.');
+      return;
+    }
+    if (draftDate === pickingTask.sourceDay) {
+      setPickingTask(null);
+      return;
+    }
+    const current = pickingTask;
+    setPickingTask(null);
+    await commitMove(current.task, current.sourceDay, draftDate, openTargetWeek);
   };
 
   const handleReset = async () => {
     await onSaveWeekPlan(ws, {});
+    setRecentCrossMove(null);
     notify(`Reset Week ${week} layout to balanced schedule.`);
   };
 
@@ -103,6 +208,10 @@ export const WeekController: React.FC<WeekControllerProps> = ({
     notify(`Started 50m Focus on "${task.title}".`);
   };
 
+  const td = today();
+  const draftValid = isValidDayString(draftDate);
+  const draftWeek = draftValid ? weekNo(draftDate) : week;
+
   return (
     <section
       aria-label="Week controller"
@@ -114,7 +223,7 @@ export const WeekController: React.FC<WeekControllerProps> = ({
             Week controller
           </h2>
           <p className="text-xs text-[var(--muted)] mt-0.5 mb-0">
-            Drag tasks between days (or use the day picker &amp; arrows on mobile) to restructure this week. Tasks on today rise to the top in Focus.
+            Drag tasks within this week, use arrows to cross into adjacent weeks, or click the calendar icon on any card to move it to any date.
           </p>
         </div>
 
@@ -132,17 +241,58 @@ export const WeekController: React.FC<WeekControllerProps> = ({
         </div>
       </div>
 
+      {recentCrossMove && (
+        <div
+          role="status"
+          className="mb-3 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <span className="text-[var(--ink)]">
+            Moved <strong>{recentCrossMove.taskTitle}</strong> to{' '}
+            <span className="font-mono-num">
+              {DOW[dowOf(recentCrossMove.targetDay)]} {fmtDay(recentCrossMove.targetDay)}
+            </span>{' '}
+            (Week {recentCrossMove.targetWeek}).
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onSelectWeek && recentCrossMove.targetWeek >= 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const targetW = recentCrossMove.targetWeek;
+                  setRecentCrossMove(null);
+                  onSelectWeek(targetW);
+                }}
+                className="inline-flex items-center gap-1 min-h-[28px] px-2.5 rounded-md bg-[var(--accent)] text-[var(--panel)] font-semibold hover:opacity-95 cursor-pointer"
+              >
+                Go to Week {recentCrossMove.targetWeek}
+                <ArrowRight className="w-3 h-3" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setRecentCrossMove(null)}
+              aria-label="Dismiss move notice"
+              className="w-6 h-6 inline-flex items-center justify-center rounded text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {totalTasks === 0 ? (
         <div className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--bg)] py-6 px-4 text-center text-xs text-[var(--muted)]">
-          No tasks scheduled for Week {week}. Step to the current or upcoming week, or add a task in Tasks or Coach.
+          No tasks scheduled for Week {week}. Step to another week, or move a task here from Tasks or another week.
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 xl:gap-2 items-stretch">
-          {columns.map((col, colIdx) => {
+          {columns.map((col) => {
             const isOver = dragOverDay === col.day;
             const totalLoad = col.classHours + col.plannedTaskHours;
             const overloaded = totalLoad > 9;
             const classTooltip = col.classes.map((c) => `${c.s}–${c.e} ${c.n}`).join('\n');
+            const prevDay = addDays(col.day, -1);
+            const nextDay = addDays(col.day, 1);
 
             return (
               <div
@@ -164,8 +314,10 @@ export const WeekController: React.FC<WeekControllerProps> = ({
                   setDragOverDay(null);
                   setDraggingTaskId(null);
                   if (!taskId) return;
-                  const found = columns.flatMap((c) => c.tasks).find((t) => t.id === taskId);
-                  commitMove(taskId, col.day, found?.title);
+                  const sourceCol = columns.find((c) => c.tasks.some((t) => t.id === taskId));
+                  const found = sourceCol?.tasks.find((t) => t.id === taskId);
+                  if (!found || !sourceCol) return;
+                  commitMove(found, sourceCol.day, col.day);
                 }}
                 className={`flex flex-col rounded-lg border p-2.5 xl:p-2 transition-colors min-h-[152px] ${
                   isOver
@@ -315,44 +467,64 @@ export const WeekController: React.FC<WeekControllerProps> = ({
                             </span>
                           </div>
 
-                          {/* Accessible day-move toolbar (full card width so day name never clips) */}
+                          {/* Accessible cross-week day-move toolbar */}
                           <div className="mt-2 pt-1.5 border-t border-[var(--line)]/70 flex items-center gap-0.5">
                             <button
                               type="button"
-                              disabled={colIdx === 0}
-                              onClick={() =>
-                                colIdx > 0 && commitMove(task.id, columns[colIdx - 1].day, task.title)
-                              }
-                              aria-label={`Move ${task.title} to previous day`}
-                              title="Move one day earlier"
-                              className="w-6 h-6 inline-flex items-center justify-center rounded border border-transparent hover:border-[var(--line)] hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:pointer-events-none shrink-0 cursor-pointer"
+                              onClick={() => commitMove(task, col.day, prevDay)}
+                              aria-label={`Move ${task.title} to previous day (${DOW[dowOf(prevDay)]} ${fmtDay(prevDay)})`}
+                              title={`Move to ${DOW[dowOf(prevDay)]} ${fmtDay(prevDay)} (Week ${weekNo(prevDay)})`}
+                              className="w-5 h-6 inline-flex items-center justify-center rounded border border-transparent hover:border-[var(--line)] hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] shrink-0 cursor-pointer"
                             >
                               <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
 
                             <select
                               value={col.day}
-                              onChange={(e) => commitMove(task.id, e.target.value, task.title)}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val === '__pick__') {
+                                  openDatePicker(task, col.day);
+                                  return;
+                                }
+                                commitMove(task, col.day, val);
+                              }}
                               aria-label={`Day for ${task.title}`}
-                              className="min-w-0 flex-1 h-6 px-1 rounded border border-[var(--line)] bg-[var(--bg)] text-[11px] font-medium text-[var(--ink)] cursor-pointer"
+                              className="min-w-0 flex-1 h-6 px-0.5 rounded border border-[var(--line)] bg-[var(--bg)] text-[10px] font-medium text-[var(--ink)] cursor-pointer"
                             >
-                              {columns.map((opt) => (
-                                <option key={opt.day} value={opt.day}>
-                                  {opt.dow}
-                                </option>
-                              ))}
+                              <optgroup label={`This week (W${week})`}>
+                                {columns.map((opt) => (
+                                  <option key={opt.day} value={opt.day}>
+                                    {opt.dow}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <optgroup label={`Next week (W${week + 1})`}>
+                                {nextWeekOptions.map((opt) => (
+                                  <option key={opt.day} value={opt.day}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <option value="__pick__">Pick any date…</option>
                             </select>
 
                             <button
                               type="button"
-                              disabled={colIdx === columns.length - 1}
-                              onClick={() =>
-                                colIdx < columns.length - 1 &&
-                                commitMove(task.id, columns[colIdx + 1].day, task.title)
-                              }
-                              aria-label={`Move ${task.title} to next day`}
-                              title="Move one day later"
-                              className="w-6 h-6 inline-flex items-center justify-center rounded border border-transparent hover:border-[var(--line)] hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:pointer-events-none shrink-0 cursor-pointer"
+                              onClick={() => openDatePicker(task, col.day)}
+                              aria-label={`Pick any date for ${task.title}`}
+                              title="Pick any date across any week"
+                              className="w-5 h-6 inline-flex items-center justify-center rounded border border-transparent hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] text-[var(--muted)] hover:text-[var(--accent)] shrink-0 cursor-pointer"
+                            >
+                              <Calendar className="w-3 h-3" aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => commitMove(task, col.day, nextDay)}
+                              aria-label={`Move ${task.title} to next day (${DOW[dowOf(nextDay)]} ${fmtDay(nextDay)})`}
+                              title={`Move to ${DOW[dowOf(nextDay)]} ${fmtDay(nextDay)} (Week ${weekNo(nextDay)})`}
+                              className="w-5 h-6 inline-flex items-center justify-center rounded border border-transparent hover:border-[var(--line)] hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] shrink-0 cursor-pointer"
                             >
                               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -365,6 +537,150 @@ export const WeekController: React.FC<WeekControllerProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Move Task to Any Date Modal */}
+      {pickingTask && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPickingTask(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="move-date-modal-title"
+            className="w-full max-w-md rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 shadow-xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3
+                  id="move-date-modal-title"
+                  className="font-display text-base font-semibold m-0 text-[var(--ink)]"
+                >
+                  Move task to any date
+                </h3>
+                <div className="flex items-center gap-1.5 mt-1 text-xs text-[var(--muted)]">
+                  <span
+                    className="w-2 h-2 rounded-[2px] shrink-0"
+                    style={{ backgroundColor: trackColor(pickingTask.task.track) }}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate font-medium text-[var(--ink)]">
+                    {pickingTask.task.title}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickingTask(null)}
+                aria-label="Close date picker"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-md text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--soft)] shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-medium text-[var(--muted)] mb-1.5">
+                Quick jump
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'Today', day: td },
+                  { label: 'Tomorrow', day: addDays(td, 1) },
+                  { label: `Next Sat (W${week + 1})`, day: addDays(ws, 7) },
+                  { label: '+1 week', day: addDays(pickingTask.sourceDay, 7) },
+                  { label: '+2 weeks', day: addDays(pickingTask.sourceDay, 14) },
+                ].map((opt) => {
+                  const active = draftDate === opt.day;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        setDraftDate(opt.day);
+                        setDateError('');
+                      }}
+                      className={`min-h-[30px] px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] hover:border-[var(--accent)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="move-task-any-date-input"
+                className="block text-[11px] font-medium text-[var(--muted)] mb-1"
+              >
+                Any calendar date
+              </label>
+              <input
+                id="move-task-any-date-input"
+                type="date"
+                value={draftDate}
+                onChange={(e) => {
+                  setDraftDate(e.target.value);
+                  setDateError('');
+                }}
+                aria-label="Target date"
+                className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-mono-num text-[var(--ink)]"
+              />
+              {draftValid && (
+                <p className="text-xs text-[var(--muted)] font-mono-num mt-1.5 mb-0">
+                  {DOW[dowOf(draftDate)]} {fmtDay(draftDate)} {draftDate.slice(0, 4)} · {fmtJ(draftDate)} · Week {draftWeek}
+                  {draftWeek !== week && (
+                    <span className="text-[var(--accent)] font-semibold"> (cross-week move)</span>
+                  )}
+                </p>
+              )}
+              {dateError && (
+                <p role="alert" className="text-xs font-medium text-[var(--bad)] mt-1 mb-0">
+                  {dateError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
+              <button
+                type="button"
+                onClick={() => setPickingTask(null)}
+                className="min-h-[36px] px-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] text-xs font-medium text-[var(--ink)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleConfirmDateModal(false)}
+                className={`min-h-[36px] px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                  draftValid && draftWeek !== week && onSelectWeek
+                    ? 'border border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] hover:border-[var(--accent)]'
+                    : 'bg-[var(--accent)] text-[var(--panel)] hover:opacity-95'
+                }`}
+              >
+                Move task
+              </button>
+              {draftValid && draftWeek !== week && draftWeek >= 1 && onSelectWeek && (
+                <button
+                  type="button"
+                  onClick={() => handleConfirmDateModal(true)}
+                  className="inline-flex items-center gap-1 min-h-[36px] px-3.5 rounded-lg bg-[var(--accent)] text-[var(--panel)] text-xs font-semibold hover:opacity-95 cursor-pointer"
+                >
+                  Move &amp; open Week {draftWeek}
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </section>

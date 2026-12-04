@@ -113,7 +113,7 @@ export const ManualFocusLog: React.FC<ManualFocusLogProps> = ({
             Log focus time by hand
           </h2>
           <p className="text-xs text-[var(--muted)] mt-0.5 mb-0">
-            Record offline reading, library blocks, or past sessions directly into your ledger.
+            Record offline reading, library blocks, or past sessions. Study days run until 03:00 AM (00:00–02:59 counts toward the selected day).
           </p>
         </div>
 

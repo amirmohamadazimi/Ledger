@@ -8,7 +8,7 @@ import type {
   TrackId,
 } from '../core/types';
 import { TR, trackColor } from '../core/programData';
-import { today } from '../core/dates';
+import { currentLedgerHour, today } from '../core/dates';
 import { createSessionFromInput } from '../core/scheduler';
 import {
   buildDailyDeepWorkPlan,
@@ -97,7 +97,7 @@ export const DailyCoachWidgets: React.FC<DailyCoachWidgetsProps> = ({
   }, [langHistory]);
 
   const isToday = day === today();
-  const currentHour = new Date().getHours() + new Date().getMinutes() / 60;
+  const currentHour = currentLedgerHour();
 
   const onePct = useMemo(
     () => computeOnePercentTarget({ day, baseHours }),
