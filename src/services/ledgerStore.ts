@@ -49,7 +49,7 @@ import {
   PLAN_TRACKS,
 } from '../core/programData';
 import { MASTER_PLAN_VERSION } from '../core/masterPlanSync';
-import { createSeedSessions, getBaselineSchedule, makeSchedule, reindexSessions } from '../core/scheduler';
+import { getBaselineSchedule, makeSchedule, reindexSessions } from '../core/scheduler';
 import { computeGamification } from '../core/gamification';
 import { curWeek } from '../core/dates';
 
@@ -75,7 +75,7 @@ function cloneMasterWeekPlans(): WeekDayPlansMap {
 
 function createInitialLocalState(): LedgerState {
   return {
-    sessions: createSeedSessions(),
+    sessions: {},
     progress: baseProgress(),
     settings: { weekly: BASE_WEEKLY, tagMap: {} },
     budgets: {},
@@ -124,9 +124,13 @@ function loadLocalState(): LedgerState {
     const appliedVersion = localStorage.getItem(MASTER_PLAN_FLAG_KEY);
     const needsMasterUpgrade = appliedVersion !== MASTER_PLAN_VERSION;
 
-    const existingDone = parsed.progress?.done || {};
-    const baseDone = baseProgress().done;
-    const mergedDone = needsMasterUpgrade ? { ...baseDone, ...existingDone } : existingDone;
+    const existingDone = { ...(parsed.progress?.done || {}) };
+    if (needsMasterUpgrade) {
+      // Remove legacy auto-checked baseline IDs so the user controls completion directly
+      delete existingDone['bank-py-sql'];
+      delete existingDone['bank-mit401'];
+      delete existingDone['bank-fr15'];
+    }
 
     const existingWeekly = parsed.settings?.weekly || BASE_WEEKLY;
     const upgradedWeekly =
@@ -135,23 +139,31 @@ function loadLocalState(): LedgerState {
     const existingSlices =
       parsed.taskSlices && typeof parsed.taskSlices === 'object' ? parsed.taskSlices : {};
     const mergedSlices = needsMasterUpgrade
-      ? { ...cloneMasterSlices(), ...existingSlices }
+      ? cloneMasterSlices()
       : existingSlices;
 
     const existingWeekPlans =
       parsed.weekPlans && typeof parsed.weekPlans === 'object' ? parsed.weekPlans : {};
     const mergedWeekPlans = needsMasterUpgrade
-      ? { ...cloneMasterWeekPlans(), ...existingWeekPlans }
+      ? { ...existingWeekPlans, ...cloneMasterWeekPlans() }
       : existingWeekPlans;
+
+    // Strip stale synthetic seed sessions on v2 upgrade while keeping every real user session
+    const rawSessions = parsed.sessions || {};
+    const cleanedSessions = needsMasterUpgrade
+      ? Object.fromEntries(
+          Object.entries(rawSessions).filter(([, s]) => s && s.src !== 'seed'),
+        )
+      : rawSessions;
 
     if (needsMasterUpgrade) {
       localStorage.setItem(MASTER_PLAN_FLAG_KEY, MASTER_PLAN_VERSION);
     }
 
     return {
-      sessions: parsed.sessions || {},
+      sessions: cleanedSessions,
       progress: {
-        done: mergedDone,
+        done: existingDone,
         prior: parsed.progress?.prior || {},
       },
       settings: {

@@ -461,10 +461,17 @@ function tryParseMarkdownPlan(
       const hText = headingMatch[1].toLowerCase();
       if (
         hText.includes('quant') ||
+        hText.includes('stat') ||
+        hText.includes('freund') ||
         hText.includes('scf') ||
         hText.includes('supply') ||
+        hText.includes('plan c') ||
+        hText.includes('arash') ||
         hText.includes('research') ||
         hText.includes('career') ||
+        hText.includes('lang') ||
+        hText.includes('ielts') ||
+        hText.includes('german') ||
         /\bai\b/.test(hText)
       ) {
         activeTrack = normalizeImportTrack(hText);

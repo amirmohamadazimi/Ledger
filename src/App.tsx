@@ -447,10 +447,10 @@ export default function App() {
               <div className="flex items-center gap-2 min-w-0 text-xs text-[var(--ink)]">
                 <ListTodo className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
                 <span className="min-w-0">
-                  <strong>Master Plan Active</strong> (Dec 3, 2026 – Dec 2027):{' '}
+                  <strong>Week 1 Master Plan Active</strong> (Dec 4, 2026 – Nov 2027):{' '}
                   {store.tasksToken
-                    ? 'Google connected — push your plan tasks into Google Tasks.'
-                    : 'Sign in with Google to push all Master Plan tasks into Google Tasks.'}
+                    ? 'Google connected — push your updated plan tasks into Google Tasks.'
+                    : 'Sign in with Google to push all updated plan tasks into Google Tasks.'}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">

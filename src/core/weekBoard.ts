@@ -40,6 +40,7 @@ export interface WeekDayColumn {
   dateLabel: string;
   jalaliLabel: string;
   isToday: boolean;
+  isPast: boolean;
   classes: ClassItem[];
   classHours: number;
   plannedTaskHours: number;
@@ -85,6 +86,7 @@ export function buildWeekDayBoard(params: {
       dateLabel: fmtDay(d),
       jalaliLabel: fmtJ(d),
       isToday: d === td,
+      isPast: d < td,
       classes: cls,
       classHours: classHoursOn(d),
       plannedTaskHours: 0,
@@ -98,6 +100,17 @@ export function buildWeekDayBoard(params: {
     colByDay[col.day] = col;
   });
 
+  // If this week already has explicit University deliverables pinned in overrides (e.g. Week 1–2 crunch),
+  // skip dumping generic course placeholder buckets so tasks never double-count or spill onto past days.
+  const hasPinnedUniDeliverables = Boolean(
+    overrides &&
+      Object.entries(overrides).some(([taskId, forcedDay]) => {
+        if (!validDaySet.has(forcedDay)) return false;
+        const def = resolveTask(taskId, custom);
+        return Boolean(def && def.track === 'uni');
+      }),
+  );
+
   // Collect all tasks active in this week across all planned tracks
   const worked = idx.byTaskWeek[week] || {};
   const taskMap = new Map<string, WeekBoardTaskItem>();
@@ -105,7 +118,9 @@ export function buildWeekDayBoard(params: {
   PLAN_TRACKS.forEach((tr) => {
     const plannedList =
       tr === 'uni'
-        ? uniPlanOf(week, settings, budgets).map((x) => ({ ...x, sliced: false }))
+        ? hasPinnedUniDeliverables
+          ? []
+          : uniPlanOf(week, settings, budgets).map((x) => ({ ...x, sliced: false }))
         : week >= cw
           ? schedule.plan[week]?.[tr] || []
           : [];
@@ -176,10 +191,19 @@ export function buildWeekDayBoard(params: {
   const allItems = Array.from(taskMap.values());
   const autoItems: WeekBoardTaskItem[] = [];
 
-  // Pass 1: Place explicitly moved tasks first so auto-placement balances around them
+  // Pass 1: Place explicitly moved tasks first so auto-placement balances around them.
+  // In the current week, automatically roll any incomplete pinned task from a past day (d < td)
+  // forward onto today (td) so unfinished work is never stranded in the past.
   for (const item of allItems) {
-    const forcedDay = overrides?.[item.id];
-    if (forcedDay && validDaySet.has(forcedDay)) {
+    const rawForcedDay = overrides?.[item.id];
+    const forcedDay =
+      rawForcedDay && validDaySet.has(rawForcedDay)
+        ? week === cw && rawForcedDay < td && !item.done && validDaySet.has(td)
+          ? td
+          : rawForcedDay
+        : undefined;
+
+    if (forcedDay) {
       const placed: WeekBoardTaskItem = { ...item, moved: true };
       colByDay[forcedDay].tasks.push(placed);
       colByDay[forcedDay].plannedTaskHours = Number(
@@ -193,12 +217,16 @@ export function buildWeekDayBoard(params: {
     }
   }
 
-  // Pass 2: Place remaining tasks onto the best-fitting day for their track & load
+  // Pass 2: Place remaining tasks onto the best-fitting day for their track & load.
+  // In the current week, never auto-assign unpinned tasks onto past days (d < td).
+  const eligibleDays = week === cw ? days.filter((d) => d >= td) : days;
+  const candidateDays = eligibleDays.length > 0 ? eligibleDays : days;
+
   for (const item of autoItems) {
-    let bestDay = days[0];
+    let bestDay = candidateDays[0];
     let bestScore = -Infinity;
 
-    for (const d of days) {
+    for (const d of candidateDays) {
       const targetForTrack = trackCapacityByDay[d][item.track] || 0;
       const usedForTrack = assignedTrackByDay[d][item.track] || 0;
       const remainingTrackCap = targetForTrack - usedForTrack;

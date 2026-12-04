@@ -412,7 +412,7 @@ export function getBaselineSchedule(): ScheduleResult {
       relaxCount: 0,
     };
     cachedBaseline = makeSchedule({
-      fromW: 9,
+      fromW: 1,
       done,
       prior: BASE_PRIOR,
       idx: emptyIdx,
@@ -515,7 +515,7 @@ export function createSessionFromInput(params: {
   };
 }
 
-/** Deterministic starter sessions placed in the current week so charts and lists open alive. */
+/** Optional deterministic starter sessions (kept clean for Week 1 fresh start). */
 export function createSeedSessions(refDay = today()): Record<string, FocusSession> {
   const out: Record<string, FocusSession> = {};
   const specs: {
@@ -534,8 +534,8 @@ export function createSeedSessions(refDay = today()): Record<string, FocusSessio
       min: 0,
       minutes: 50,
       track: 'res',
-      task: 'res-p1-gap',
-      note: 'Keshav Pass 1 on Murthi 1997, Portela 2004, Lim 2014 + Gap Matrix',
+      task: 'res-p1-md',
+      note: 'Research Proposal: locked Research Question & hypotheses from idea .md',
     },
     {
       dayOffset: 0,
@@ -546,42 +546,6 @@ export function createSeedSessions(refDay = today()): Record<string, FocusSessio
       task: '',
       note: 'Walk and stretch after 50m Research Pomodoro',
       type: 'rest',
-    },
-    {
-      dayOffset: -1,
-      hour: 17,
-      min: 15,
-      minutes: 50,
-      track: 'quant',
-      task: 'fr-ch6-a',
-      note: 'Freund 8e Ch. 6 Gamma/Exponential/Chi-Square cross-check',
-    },
-    {
-      dayOffset: -1,
-      hour: 19,
-      min: 30,
-      minutes: 50,
-      track: 'uni',
-      task: 'uni-cf',
-      note: 'Corporate Finance 20/20: NPV & WACC worked problems',
-    },
-    {
-      dayOffset: -2,
-      hour: 16,
-      min: 30,
-      minutes: 50,
-      track: 'ai',
-      task: 'ielts-d1',
-      note: 'IELTS Phase I1 GRA diagnostic rewrite (EFSR tracking)',
-    },
-    {
-      dayOffset: -3,
-      hour: 18,
-      min: 0,
-      minutes: 45,
-      track: 'scf',
-      task: 'planc-draft',
-      note: 'Outlined 12-question deal-scoping memo for Arash',
     },
   ];
 

@@ -38,7 +38,7 @@ export const diffDays = (a: string, b: string): number =>
 /** Saturday-start week anchor for any day string YYYY-MM-DD */
 export const weekStartOf = (day: string): string => addDays(day, -((dowOf(day) - 6 + 7) % 7));
 
-/** 1-indexed week number relative to START (Saturday 2026-10-03) */
+/** 1-indexed week number relative to START (Saturday 2026-11-28) */
 export const weekNo = (day: string): number =>
   Math.floor(diffDays(START, weekStartOf(day)) / 7) + 1;
 
@@ -121,6 +121,6 @@ export const weekLabel = (w: number, refDay?: string): string => {
   return (
     `week ${w}, by ${fmtDay(d)}` +
     (d.slice(0, 4) !== refYear ? ` ${d.slice(0, 4)}` : '') +
-    (w > 65 ? ' (past this plan)' : '')
+    (w > 52 ? ' (past this plan)' : '')
   );
 };

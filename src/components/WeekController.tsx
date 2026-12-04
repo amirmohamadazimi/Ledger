@@ -172,7 +172,9 @@ export const WeekController: React.FC<WeekControllerProps> = ({
                     ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30 bg-[var(--accent-soft)]/50'
                     : col.isToday
                       ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)]/25'
-                      : 'border-[var(--line)] bg-[var(--bg)]'
+                      : col.isPast
+                        ? 'border-[var(--line)]/70 bg-[var(--soft)]/45 opacity-75'
+                        : 'border-[var(--line)] bg-[var(--bg)]'
                 }`}
               >
                 {/* Column Header */}
@@ -182,11 +184,15 @@ export const WeekController: React.FC<WeekControllerProps> = ({
                       {col.dow}{' '}
                       <span className="font-normal text-[var(--muted)]">{col.dateLabel}</span>
                     </span>
-                    {col.isToday && (
+                    {col.isToday ? (
                       <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)]">
                         Today
                       </span>
-                    )}
+                    ) : col.isPast ? (
+                      <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--faint)]">
+                        Past
+                      </span>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center justify-between gap-1 mt-1 text-[11px] font-mono-num">
@@ -227,7 +233,7 @@ export const WeekController: React.FC<WeekControllerProps> = ({
                 <div className="flex-1 space-y-2">
                   {col.tasks.length === 0 ? (
                     <div className="h-full min-h-[72px] rounded-md border border-dashed border-[var(--line)]/80 flex items-center justify-center px-2 text-center text-[11px] text-[var(--faint)]">
-                      Open day — drop task here
+                      {col.isPast ? 'Past day' : 'Open day — drop task here'}
                     </div>
                   ) : (
                     col.tasks.map((task) => {

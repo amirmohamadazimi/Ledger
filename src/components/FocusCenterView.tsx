@@ -56,9 +56,11 @@ import {
   uniPlanOf,
 } from '../core/scheduler';
 import { computeLocalRecommendations } from '../core/gamification';
+import { buildWeekDayBoard } from '../core/weekBoard';
 import { fetchGeminiRecommendations } from '../services/geminiApi';
 import { formatCountdown, playGentleChime, useFloatingTimer } from '../hooks/useFloatingTimer';
 import { DayTimelineChart, ReadoutGrid, TrackLegend } from './Charts';
+import { DailyCoachWidgets } from './DailyCoachWidgets';
 import { ManualFocusLog } from './ManualFocusLog';
 
 interface FocusCenterViewProps {
@@ -202,6 +204,28 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
 
   const activeRecs = geminiRecs && geminiRecs.recommendations.length > 0 ? geminiRecs : localRecs;
   const timerTask = timer ? resolveTask(timer.task, custom) : resolveTask(taskId, custom);
+
+  const tasksForDay = useMemo(() => {
+    const board = buildWeekDayBoard({
+      week: w,
+      schedule,
+      settings,
+      budgets,
+      custom,
+      doneMap,
+      idx,
+      overrides: weekPlans[ws],
+      refToday: today(),
+    });
+    const col = board.find((c) => c.day === day);
+    return (col?.tasks || []).map((t) => ({
+      id: t.id,
+      title: t.title,
+      track: t.track,
+      hours: t.hours,
+      done: t.done,
+    }));
+  }, [w, schedule, settings, budgets, custom, doneMap, idx, weekPlans, ws, day]);
 
   const completeActiveTimer = useCallback(
     async (autoFinished = false) => {
@@ -799,6 +823,18 @@ export const FocusCenterView: React.FC<FocusCenterViewProps> = ({
           </ul>
         )}
       </section>
+
+      {/* 1% BETTER DAILY TARGET, DEEP WORK SESSIONS & DAILY LANGUAGE ROUTINE */}
+      <DailyCoachWidgets
+        day={day}
+        classes={cls}
+        tasksForDay={tasksForDay}
+        studyHoursToday={studyHoursToday}
+        timer={timer}
+        onStartFocus={handleStart}
+        onAddSession={onAddSession}
+        notify={notify}
+      />
 
       {/* DEDICATED MANUAL FOCUS TIME INPUT SECTION */}
       <ManualFocusLog

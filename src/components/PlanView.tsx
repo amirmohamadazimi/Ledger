@@ -115,9 +115,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
               {fmtDay(bestW)} {bestW.slice(0, 4)}).{' '}
             </>
           )}
-          Master Plan envelope: <strong className="text-[var(--ink)]">34.0 h/wk</strong> sustainable cap (29h desk + 5h commute audio),{' '}
-          <strong className="text-[var(--ink)]">44.0 h/wk</strong> short-term Azar crunch cap, and{' '}
-          <strong className="text-[var(--ink)]">39.0 h/wk</strong> finals window average. GRE &amp; AI Engineering are permanently set to 0 h/wk to protect Research, Freund Stats, IELTS 7.0+, and German B2.
+          Plan structure: starts clean at <strong className="text-[var(--ink)]">Week 1 (this week)</strong> with{' '}
+          <strong className="text-[var(--ink)]">34.0 h/wk</strong> sustainable steady-state,{' '}
+          <strong className="text-[var(--ink)]">43.5–44.0 h/wk</strong> during Weeks 2–3 to finish the entire Freund Statistics book by end of Azar (Mon Dec 21) and Research Proposal (Thu Dec 10), and a{' '}
+          <strong className="text-[var(--ink)]">25 h/wk</strong> Summer German B2 surge to hit Zero-to-B2 in 8 months (Aug 2027).
         </p>
       </section>
 
@@ -276,7 +277,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
         <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
           <h2 className="font-display text-base font-semibold m-0">Fixed this term</h2>
           <p className="text-xs text-[var(--muted)] mt-0.5 mb-3">
-            Autumn classes (weeks 1 to 14) and exam schedule. Thursday and Friday are class-free.
+            Remaining Fall classes (weeks 1 to 6, through Tue Jan 5) and exam schedule. Thursday and Friday are class-free.
           </p>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
